@@ -23,3 +23,7 @@ Open `index.html` in a browser. Deliver every present to a Christmas tree, then 
 - A big finale after level 10
 
 Progress and best scores are stored in your browser's `localStorage`.
+
+## License
+
+[MIT](LICENSE)
