@@ -1,0 +1,1129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Santa Run</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif; color: #fff;
+    background: radial-gradient(ellipse at 50% 0%, #26407a, #101c40 55%, #080f26); }
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; z-index: 2;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 8px; flex: none; }
+  .pill { border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.09); color: #fff; border-radius: 999px;
+    font: 700 14px/1 inherit; font-family: inherit; padding: 9px 13px; cursor: pointer; white-space: nowrap; }
+  .pill:active { transform: scale(.95); }
+  .title { flex: 1; text-align: center; font-weight: 900; font-size: 18px; white-space: nowrap; overflow: hidden; }
+  #hud { display: none; flex: none; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 7px 0 4px; }
+  #hud span { background: rgba(255,255,255,.1); border-radius: 10px; padding: 5px 10px; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+  #main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #stage { flex: 1; min-height: 0; min-width: 0; position: relative; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #pad { display: none; flex: none; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(2, 52px); gap: 6px; justify-content: center; padding-top: 6px; touch-action: none; }
+  #pad button { border: 0; border-radius: 16px; background: linear-gradient(#ffffff30, #ffffff16); color: #fff; font-size: 24px; box-shadow: 0 3px 0 #0006; touch-action: none; }
+  #pad button.on { background: #e5383b; transform: translateY(2px); box-shadow: 0 1px 0 #0006; }
+  #pad .u { grid-area: 1 / 2; } #pad .l { grid-area: 2 / 1; } #pad .d { grid-area: 2 / 2; } #pad .r { grid-area: 2 / 3; }
+  #pad #poopBtn { grid-area: 1 / 3; opacity: .3; filter: grayscale(1); }
+  #pad #poopBtn.ready { opacity: 1; filter: none; background: var(--hat, #7e22ce); box-shadow: 0 0 14px var(--glow, #c084fc); }
+  #hud span.ready { background: var(--hat, #7e22ce); box-shadow: 0 0 10px var(--glow, #c084fc); }
+  body:not(.playing) #backBtn { visibility: hidden; }
+  body.playing #hud { display: flex; }
+  body.playing.touch #pad { display: grid; }
+  body.playing .title { font-size: 15px; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    #main { flex-direction: row; align-items: center; }
+    #stage { align-self: stretch; }
+    body.playing.touch #pad { grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 56px); }
+  }
+
+  .screen { position: fixed; inset: 0; z-index: 10; display: none; overflow-y: auto; padding: 20px 14px;
+    background: rgba(6,10,28,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .screen.on { display: flex; }
+  .card { margin: auto; width: 100%; max-width: 430px; text-align: center; border-radius: 26px; padding: 22px 18px;
+    background: linear-gradient(170deg, #23386f, #142352); border: 2px solid #ffd16655; box-shadow: 0 20px 60px #0009; position: relative; }
+  .card::before { content: ''; position: absolute; left: 22px; right: 22px; top: -7px; height: 12px; border-radius: 99px;
+    background: radial-gradient(circle, #ff5a5f 4px, transparent 5px) 0 0/48px 12px, radial-gradient(circle, #ffd166 4px, transparent 5px) 16px 0/48px 12px, radial-gradient(circle, #4ade80 4px, transparent 5px) 32px 0/48px 12px; animation: blink 1.4s infinite alternate; }
+  @keyframes blink { to { filter: brightness(1.7); } }
+  h1 { margin: 6px 0 4px; font-size: 32px; font-weight: 900; color: #ffd166; text-shadow: 0 3px 0 #a4161a; }
+  h2 { margin: 4px 0 10px; font-size: 26px; color: #ffd166; }
+  p { margin: 6px 0; line-height: 1.45; color: #dbe4ff; font-size: 14px; }
+  .legend { text-align: left; display: grid; gap: 4px; margin: 10px 0; font-size: 14px; background: #0003; border-radius: 14px; padding: 10px 12px; }
+  .row { display: flex; gap: 8px; margin: 10px 0; }
+  .diff { flex: 1; padding: 11px 4px; border-radius: 14px; border: 2px solid #ffffff2a; background: #ffffff0f; color: #fff; font-family: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+  .diff small { display: block; font-weight: 600; font-size: 11px; opacity: .75; margin-top: 3px; }
+  .diff.sel { border-color: #ffd166; background: #ffd16633; }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 8px 0 12px; }
+  .lv { aspect-ratio: 1.25; border-radius: 12px; border: 2px solid #ffffff2a; background: #ffffff12; color: #fff; font-family: inherit; font-weight: 900; font-size: 17px; cursor: pointer; }
+  .lv.sel { background: #2e9e5b; border-color: #b7f5c9; }
+  .lv:disabled { opacity: .35; cursor: default; }
+  .big { width: 100%; margin-top: 8px; padding: 15px; border: 0; border-radius: 16px; cursor: pointer; font-family: inherit; font-weight: 900; font-size: 19px; color: #fff; background: linear-gradient(#ff5a5f, #c1121f); box-shadow: 0 5px 0 #7a0b13; }
+  .big:active { transform: translateY(3px); box-shadow: 0 2px 0 #7a0b13; }
+  .big.alt { background: linear-gradient(#4b64a8, #324887); box-shadow: 0 5px 0 #1c2a57; }
+  #party { background: rgba(6,10,28,.45); backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 12; }
+  #partyCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #party .card { margin: 4vh auto auto; z-index: 1; padding: 16px; }
+  #party .card { transition: opacity .8s, transform .8s; }
+  #party .card.wait { opacity: 0; transform: translateY(30px) scale(.9); visibility: hidden; }
+  #party.finale .card { border-color: #ffd166; box-shadow: 0 0 50px #ffd16699, 0 20px 60px #0009; }
+  #party.finale .stars { animation: blink .6s infinite alternate; }
+  .stars { font-size: 40px; letter-spacing: 6px; color: #ffd166; }
+  #toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #0b1330ee; border: 2px solid #ffd166; border-radius: 14px; padding: 8px 14px; font-weight: 800; font-size: 14px; text-align: center; width: max-content; max-width: 94%; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 3; }
+  #toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div id="app">
+  <header>
+    <button class="pill" id="backBtn">← Menu</button>
+    <div class="title">🎄 Santa Run</div>
+    <button class="pill" id="soundBtn" aria-label="Sound">🔊</button>
+    <button class="pill" id="pauseBtn" aria-label="Pause">⏸</button>
+  </header>
+  <div id="hud">
+    <span id="hLevel"></span><span id="hGifts"></span><span id="hLives"></span><span id="hScore"></span><span id="hTime"></span><span id="hPoop"></span>
+  </div>
+  <div id="main">
+    <div id="stage"><canvas id="game"></canvas><div id="toast"></div></div>
+    <div id="pad">
+      <button class="u" data-d="0" aria-label="Up">▲</button>
+      <button class="l" data-d="3" aria-label="Left">◀</button>
+      <button class="d" data-d="2" aria-label="Down">▼</button>
+      <button class="r" data-d="1" aria-label="Right">▶</button>
+      <button id="poopBtn" aria-label="Drop a poop">💩</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen on" id="menu"><div class="card">
+  <h1>Santa Run</h1>
+  <p>Deliver the presents to the Christmas trees, then escape the maze on your sleigh!</p>
+  <div class="legend">
+    <div>🎄 Tree: drop a present here (just walk onto it)</div>
+    <div>🛷 Sleigh: the exit, once every present is delivered</div>
+    <div>👹 Monster: stay away!</div>
+    <div>🟥 Danger zone: monsters are faster than you here</div>
+    <div>🏠 Cottage: monsters can't get in</div>
+    <div>🍬 Candy cane: bonus points · ⭐ Star: freezes the monsters</div>
+    <div>💩 Coloured hat: press Space (or the 💩 button) to drop a poop behind you. A monster that steps on it explodes and the others flee!</div>
+    <div>💜 Levels 1–3: 1 poop · 💙 4–6: 2 poops · 💚 7–10: 3 poops</div>
+    <div>🍬✨ Rare golden candy: walk through walls for a short while (not the outer edge)</div>
+  </div>
+  <div class="row" id="diffs"></div>
+  <div class="levels" id="levels"></div>
+  <p id="best"></p>
+  <button class="big" id="startBtn">Let's go! 🎅</button>
+</div></div>
+
+<div class="screen" id="pause"><div class="card">
+  <h2>Paused ☕</h2>
+  <button class="big" id="resumeBtn">Resume</button>
+  <button class="big alt" id="restartBtn">Restart level</button>
+  <button class="big alt" data-menu>Menu</button>
+</div></div>
+
+<div class="screen" id="party">
+  <canvas id="partyCanvas"></canvas>
+  <div class="card">
+    <h2 id="partyTitle"></h2>
+    <div class="stars" id="partyStars"></div>
+    <p id="partyText"></p>
+    <button class="big" id="nextBtn"></button>
+    <button class="big alt" data-menu>Menu</button>
+  </div>
+</div>
+
+<div class="screen" id="over"><div class="card">
+  <h2>The monsters got you! 🙈</h2>
+  <p id="overText"></p>
+  <button class="big" id="retryBtn">Try again</button>
+  <button class="big alt" data-menu>Menu</button>
+</div></div>
+
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+const SANTA_SPEED = 4.6
+
+// speed: monster base speed (cells/s), fast: speed in danger zones, smart: tendency to chase
+const DIFF = {
+  easy:  { name: 'Easy',    sub: '5 lives',       lives: 5, speed: 2.2, step: .06, fast: 5.0, smart: .55, mult: 1,   poop: { every: 11, grow: .8, dead: 10,  less: .45 }, monsters: [1,1,1,1,2,2,2,2,3,3], stars: 3 },
+  medium: { name: 'Medium',  sub: '4 lives',       lives: 4, speed: 2.7, step: .08, fast: 5.5, smart: .72, mult: 1.5, poop: { every: 15, grow: 1.1, dead: 8,  less: .4 }, monsters: [1,1,2,2,2,3,3,3,4,4], stars: 2 },
+  hard:   { name: 'Hard',    sub: '3 lives, fast', lives: 3, speed: 3.1, step: .09, fast: 6.1, smart: .86, mult: 2,   poop: { every: 19, grow: 1.4, dead: 6.5, less: .35 }, monsters: [2,2,2,3,3,3,4,4,5,5], stars: 1 },
+}
+// w,h: maze size; g: present spots; z: danger zones; house: cottages; braid: share of dead ends removed
+const LEVELS = [
+  { name: 'Snowflake Yard',     w: 11, h: 13, g: 2,  z: 1, house: 2, braid: .95 },
+  { name: 'Gingerbread Lane',   w: 11, h: 15, g: 3,  z: 1, house: 2, braid: .9 },
+  { name: 'Pine Trail',         w: 13, h: 15, g: 4,  z: 2, house: 2, braid: .85 },
+  { name: 'Icicle Garden',      w: 13, h: 17, g: 5,  z: 2, house: 3, braid: .8 },
+  { name: 'Jingle Square',      w: 13, h: 19, g: 6,  z: 3, house: 3, braid: .8 },
+  { name: 'Reindeer Forest',    w: 15, h: 19, g: 7,  z: 3, house: 3, braid: .75 },
+  { name: 'Frozen Lake',        w: 15, h: 21, g: 8,  z: 4, house: 3, braid: .75 },
+  { name: 'Elf Workshop',       w: 17, h: 21, g: 9,  z: 4, house: 3, braid: .7 },
+  { name: 'Aurora Valley',      w: 17, h: 23, g: 10, z: 5, house: 4, braid: .7 },
+  { name: 'The Big Christmas Eve', w: 19, h: 23, g: 12, z: 6, house: 4, braid: .65 },
+]
+const MONSTER_COLORS = ['#7c4dff', '#2bb673', '#ff7a2f', '#29a9e0', '#e0479e']
+
+let store = {}
+try { store = JSON.parse(localStorage.getItem('santa-run-v1')) || {} } catch (e) {}
+const save = () => { try { localStorage.setItem('santa-run-v1', JSON.stringify(store)) } catch (e) {} }
+store.diff = DIFF[store.diff] ? store.diff : 'easy'
+store.unlocked = store.unlocked || {}
+store.best = store.best || {}
+
+/* ---------- sound ---------- */
+let ac = null
+function tone(freq, dur = .12, type = 'triangle', delay = 0, vol = .12, slide) {
+  if (store.mute) return
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)()
+    if (ac.state === 'suspended') ac.resume()
+    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain()
+    o.type = type; o.frequency.setValueAtTime(freq, t)
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur)
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur)
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur)
+  } catch (e) {}
+}
+function noise(dur, delay = 0, vol = .3, from = 3000, to = 100) {
+  if (store.mute) return
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)()
+    if (ac.state === 'suspended') ac.resume()
+    const t = ac.currentTime + delay, buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), data = buf.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain()
+    src.buffer = buf; f.type = 'lowpass'
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur)
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur)
+    src.connect(f).connect(g).connect(ac.destination); src.start(t)
+  } catch (e) {}
+}
+const sfx = {
+  poopReady: () => [440, 554, 740, 988, 1480].forEach((f, i) => tone(f, .22, 'sine', i * .07, .13, f * 1.06)),
+  poopDrop: () => { // fart + plop
+    ;[150, 128, 142, 105, 118, 82].forEach((f, i) => tone(f, .07, 'sawtooth', i * .045, .16, f * .75))
+    tone(320, .14, 'sine', .3, .2, 70)
+  },
+  boom: () => { // big explosion + splat
+    noise(.9, 0, .7, 4500, 60); noise(.25, .04, .4, 9000, 900)
+    tone(140, .8, 'sine', 0, .6, 28); tone(90, .6, 'square', 0, .18, 30)
+    ;[620, 430, 300, 190].forEach((f, i) => tone(f, .11, 'sawtooth', .22 + i * .08, .12, f * .45))
+  },
+  gift: () => [660, 880, 1320].forEach((f, i) => tone(f, .16, 'triangle', i * .08)),
+  candy: () => tone(1100, .09, 'sine', 0, .1, 1600),
+  star: () => [900, 1200, 1500, 1900].forEach((f, i) => tone(f, .2, 'sine', i * .06)),
+  house: () => { tone(440, .15, 'sine'); tone(660, .2, 'sine', .1) },
+  caught: () => tone(420, .6, 'sawtooth', 0, .1, 70),
+  open: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', i * .1, .06)),
+  win: () => { // Jingle Bells
+    const E = 659, G = 784, C = 523, D = 587
+    ;[E,E,E, E,E,E, E,G,C,D,E].forEach((f, i) => tone(f, i === 2 || i === 5 || i === 10 ? .4 : .18, 'triangle', [0,.2,.4,.8,1,1.2,1.6,1.8,2,2.2,2.4][i], .13))
+  },
+  finale: () => { // fanfare, then the full Jingle Bells chorus
+    ;[523, 523, 523, 698, 880, 1047].forEach((f, i) => { const at = [0, .16, .32, .5, .78, 1.06][i], d = i === 5 ? .9 : .22; tone(f, d, 'square', at, .07); tone(f / 2, d, 'sawtooth', at, .05) })
+    const C = 523, D = 587, E = 659, F = 698, G = 784
+    let at = 2.2
+    ;[[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],[F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[G,1],[G,1],[F,1],[D,1],[C,4]].forEach(([f, len]) => {
+      tone(f, len * .2 + .08, 'triangle', at, .13); tone(f * 2, len * .12, 'sine', at, .04); tone(f / 4, .14, 'sine', at, .09); at += len * .2
+    })
+  },
+  chomp: () => { // munching, with a burp at the end
+    ;[0, .17, .33, .52, .68, .86, 1.03, 1.2].forEach((at, i) => {
+      noise(.09, at, .5, 3800 - (i % 3) * 700, 500); tone(170 - (i % 2) * 50, .08, 'square', at, .09, 70); noise(.04, at + .07, .25, 6000, 2000)
+    })
+    ;[110, 95, 120, 80].forEach((f, i) => tone(f, .13, 'sawtooth', 1.5 + i * .08, .15, f * .7))
+  },
+  goldShow: () => [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, .3, 'sine', i * .09, .06)),
+  gold: () => [523, 784, 1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(f, .35, 'triangle', i * .06, .11, f * 1.02)),
+  goldEnd: () => tone(900, .45, 'sine', 0, .13, 180),
+  rocket: () => tone(300, .45, 'sine', 0, .035, 1300),
+  firework: () => { noise(.5, 0, .22, 2600, 150); [1800, 2400, 3100].forEach((f, i) => tone(f, .08, 'sine', .12 + i * .09, .03)) },
+  over: () => [392, 330, 262].forEach((f, i) => tone(f, .3, 'triangle', i * .22)),
+}
+
+/* ---------- level generation ---------- */
+function rng(seed) {
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]] } return a }
+const key = (x, y) => x + ',' + y
+
+function buildLevel(n, wide) {
+  const L = LEVELS[n], r = rng(1207 + n * 977)
+  const w = wide ? L.h : L.w, h = wide ? L.w : L.h
+  const grid = Array.from({ length: h }, () => Array(w).fill(1))
+  const open = (x, y) => y >= 0 && y < h && x >= 0 && x < w && grid[y][x] === 0
+  // depth-first maze
+  const stack = [[1, 1]]; grid[1][1] = 0
+  while (stack.length) {
+    const [x, y] = stack[stack.length - 1]
+    const opts = DIRS.filter(([dx, dy]) => { const nx = x + dx * 2, ny = y + dy * 2; return nx > 0 && ny > 0 && nx < w - 1 && ny < h - 1 && grid[ny][nx] === 1 })
+    if (!opts.length) { stack.pop(); continue }
+    const [dx, dy] = opts[r() * opts.length | 0]
+    grid[y + dy][x + dx] = 0; grid[y + dy * 2][x + dx * 2] = 0
+    stack.push([x + dx * 2, y + dy * 2])
+  }
+  const cells = []
+  for (let y = 1; y < h; y += 2) for (let x = 1; x < w; x += 2) cells.push({ x, y })
+  const degree = c => DIRS.filter(([dx, dy]) => open(c.x + dx, c.y + dy)).length
+  const start = { x: 1, y: h - 2 }
+  const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+  // pick cells as far from each other as possible
+  const spread = (pool, count, taken) => {
+    const out = [], used = taken.slice()
+    pool = shuffle(pool.slice(), r)
+    while (out.length < count && pool.length) {
+      let bi = 0, bs = -1
+      pool.forEach((c, i) => { const s = Math.min(...used.map(u => dist(c, u))) + r() * 2; if (s > bs) { bs = s; bi = i } })
+      const c = pool.splice(bi, 1)[0]; out.push(c); used.push(c)
+    }
+    return out
+  }
+  // cottages sit in dead ends, so they never cut off a monster's path
+  const houses = spread(cells.filter(c => degree(c) === 1 && dist(c, start) > 3), L.house, [start])
+  const houseSet = new Set(houses.map(c => key(c.x, c.y)))
+  const nearHouse = (x, y) => houses.some(c => Math.abs(c.x - x) + Math.abs(c.y - y) === 1)
+  // open loops so there is somewhere to run
+  for (const c of shuffle(cells.slice(), r)) {
+    if (houseSet.has(key(c.x, c.y)) || degree(c) !== 1 || r() > L.braid) continue
+    const walls = shuffle(DIRS.slice(), r).filter(([dx, dy]) => {
+      const nx = c.x + dx * 2, ny = c.y + dy * 2
+      return nx > 0 && ny > 0 && nx < w - 1 && ny < h - 1 && !open(c.x + dx, c.y + dy) && !houseSet.has(key(nx, ny)) && !nearHouse(c.x + dx, c.y + dy)
+    })
+    if (walls.length) grid[c.y + walls[0][1]][c.x + walls[0][0]] = 0
+  }
+  const free = cells.filter(c => !houseSet.has(key(c.x, c.y)) && dist(c, start) > 2)
+  const fromStart = bfs({ grid, w, h }, start, null)
+  const exit = free.reduce((a, c) => fromStart[c.y * w + c.x] > fromStart[a.y * w + a.x] ? c : a, free[0])
+  const gifts = spread(free.filter(c => c !== exit), L.g, [start, exit, ...houses])
+  const rest = free.filter(c => c !== exit && !gifts.includes(c))
+  const zoneCenters = spread(rest.filter(c => dist(c, start) > 6), L.z, [start, ...houses])
+  const danger = new Set()
+  for (const c of zoneCenters) {
+    const d = bfs({ grid, w, h }, c, houseSet)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      if (d[y * w + x] >= 0 && d[y * w + x] <= 2 && dist({ x, y }, start) > 3) danger.add(key(x, y))
+  }
+  const candies = spread(rest.filter(c => !zoneCenters.includes(c)), 6 + n, [start, ...gifts])
+  const stars = spread(rest.filter(c => !candies.includes(c)), 1 + (n > 4), [start, exit, ...candies])
+  const lairs = spread(rest.filter(c => dist(c, start) > Math.min(8, (w + h) / 4)), 6, [start])
+  return { grid, w, h, start, exit, houses: houseSet, gifts: gifts.map(c => ({ ...c, done: false })), danger,
+    candies: new Set(candies.map(c => key(c.x, c.y))), stars: new Set(stars.map(c => key(c.x, c.y))), lairs }
+}
+function bfs(m, from, blocked) {
+  const d = new Int16Array(m.w * m.h).fill(-1), q = [from.y * m.w + from.x]
+  d[q[0]] = 0
+  for (let i = 0; i < q.length; i++) {
+    const x = q[i] % m.w, y = q[i] / m.w | 0
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy, k = ny * m.w + nx
+      if (m.grid[ny]?.[nx] !== 0 || d[k] >= 0 || (blocked && blocked.has(key(nx, ny)))) continue
+      d[k] = d[q[i]] + 1; q.push(k)
+    }
+  }
+  return d
+}
+
+/* ---------- game state ---------- */
+let G = null, state = 'menu', selDiff = store.diff, selLevel = 0
+const held = []           // directions being held
+let autoDir = -1          // swipe: keep going until hitting a wall
+let buffered = -1, bufferT = 0
+
+const walkable = (x, y, monster) => G.m.grid[y]?.[x] === 0 && !(monster && G.m.houses.has(key(x, y)))
+// with the golden candy Santa passes inner walls, but not the outer fence
+const santaCan = (x, y) => G.ghost > 0 ? x > 0 && y > 0 && x < G.m.w - 1 && y < G.m.h - 1 : walkable(x, y)
+const inWall = () => { const c = santaCell(); return G.m.grid[c.y][c.x] !== 0 }
+const pos = e => { const d = e.dir >= 0 && e.t > 0 ? DIRS[e.dir] : [0, 0]; return { x: e.x + d[0] * e.t, y: e.y + d[1] * e.t } }
+const santaCell = () => { const s = G.santa; return s.t > .5 ? { x: s.x + DIRS[s.dir][0], y: s.y + DIRS[s.dir][1] } : { x: s.x, y: s.y } }
+const hidden = () => { const c = santaCell(); return G.m.houses.has(key(c.x, c.y)) }
+
+function startLevel(n, carry) {
+  const D = DIFF[selDiff]
+  const wide = $('stage').clientWidth > $('stage').clientHeight * 1.05
+  document.body.classList.add('playing')
+  const m = buildLevel(n, wide)
+  G = { n, D, m, score: carry ? carry.score : 0, startScore: carry ? carry.score : 0, lives: carry ? Math.min(D.lives, carry.lives + 1) : D.lives,
+    startLives: 0, time: 0, freeze: 0, safe: 2, fx: [], hits: 0, wasHidden: false, eat: null, ghost: 0, gold: null, goldT: 40 + Math.random() * 40, poops: [], poopN: carry?.poopN || 0, poopT: 0,
+    santa: { x: m.start.x, y: m.start.y, dir: -1, t: 0, face: 1 }, monsters: [] }
+  G.startLives = G.lives
+  const h = hatFor(n)
+  G.poopT = reloadTime(n) * (h.max > 1 ? 1 : .6)   // with the purple hat the first one arrives sooner
+  document.body.style.setProperty('--hat', h.hat); document.body.style.setProperty('--glow', h.glow)
+  for (let i = 0; i < D.monsters[n]; i++) {
+    const c = m.lairs[i % m.lairs.length]
+    G.monsters.push({ x: c.x, y: c.y, home: c, dir: -1, t: 0, wait: 2.5 + i * 1.8, color: MONSTER_COLORS[i], kind: i % 3, goal: null })
+  }
+  clearInput(); screen(null); state = 'play'
+  resize(); hud()
+  toast(`Level ${n + 1}: ${LEVELS[n].name} · ${m.gifts.length} presents` + (n && n === h.from ? ` · ${h.heart} New: ${h.name} hat, ${h.max} poops!` : ''), n && n === h.from ? 4000 : 2600)
+}
+
+function clearInput() { held.length = 0; autoDir = -1; buffered = -1; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')) }
+
+function updateSanta(dt) {
+  const s = G.santa
+  if (bufferT > 0 && (bufferT -= dt) <= 0) buffered = -1
+  const want = held.length ? held[held.length - 1] : buffered >= 0 ? buffered : autoDir
+  // instant turn-around
+  if (s.t > 0 && want >= 0 && want === (s.dir + 2) % 4) {
+    s.x += DIRS[s.dir][0]; s.y += DIRS[s.dir][1]; s.t = 1 - s.t; s.dir = want
+  }
+  let move = SANTA_SPEED * dt
+  while (move > 1e-9) {
+    if (s.t === 0) {
+      const tries = [held.length ? held[held.length - 1] : -1, buffered, held.length > 1 ? held[held.length - 2] : -1, autoDir]
+      let d = tries.find(d => d >= 0 && santaCan(s.x + DIRS[d][0], s.y + DIRS[d][1]))
+      // when swiping, remember the turn and keep going straight until then
+      if (autoDir >= 0 && !held.length && d === undefined && s.dir >= 0 && santaCan(s.x + DIRS[s.dir][0], s.y + DIRS[s.dir][1])) d = s.dir
+      if (d === undefined) break
+      if (d === buffered) buffered = -1
+      s.dir = d; if (d === 1) s.face = 1; if (d === 3) s.face = -1
+    }
+    const step = Math.min(move, 1 - s.t)
+    s.t += step; move -= step
+    if (s.t >= 1 - 1e-6) {
+      s.x += DIRS[s.dir][0]; s.y += DIRS[s.dir][1]; s.t = 0
+      arrive()
+      if (state !== 'play') return
+    }
+  }
+}
+
+function arrive() {
+  const s = G.santa, k = key(s.x, s.y), m = G.m
+  if (G.gold && G.gold.x === s.x && G.gold.y === s.y) {
+    G.gold = null; G.ghost = ghostTime(); addScore(150, s); sfx.gold(); burst(s.x, s.y)
+    toast('✨ Golden candy! You can walk through walls!', 1800)
+  }
+  if (m.candies.delete(k)) { addScore(20, s); sfx.candy() }
+  if (m.stars.delete(k)) { addScore(50, s); G.freeze = 6; sfx.star(); toast('⭐ The monsters are frozen!', 1800) }
+  const gift = m.gifts.find(g => !g.done && g.x === s.x && g.y === s.y)
+  if (gift) {
+    gift.done = true; addScore(100, s); sfx.gift(); burst(s.x, s.y)
+    if (m.gifts.every(g => g.done)) { setTimeout(sfx.open, 300); toast('🛷 All presents delivered! Head for the sleigh!', 2600) }
+  }
+  if (s.x === m.exit.x && s.y === m.exit.y) {
+    if (m.gifts.every(g => g.done)) return win()
+    toast(`Presents still to deliver before you can leave: ${m.gifts.filter(g => !g.done).length}`, 1800)
+  }
+}
+function addScore(base, at) {
+  const v = Math.round(base * G.D.mult); G.score += v
+  G.fx.push({ x: at.x, y: at.y, text: '+' + v, life: 1 })
+}
+function burst(x, y) {
+  for (let i = 0; i < 18; i++) G.fx.push({ x, y, vx: Math.random() * 4 - 2, vy: Math.random() * -4, life: .9, c: ['#ffd166', '#ff5a5f', '#4ade80', '#7dd3fc'][i % 4] })
+}
+
+function monsterChoose(mo) {
+  const m = G.m, w = m.w
+  const options = [0, 1, 2, 3].filter(d => walkable(mo.x + DIRS[d][0], mo.y + DIRS[d][1], true))
+  if (!options.length) return -1
+  if (mo.flee) {
+    const away = dir => mo.flee.d[(mo.y + DIRS[dir][1]) * w + mo.x + DIRS[dir][0]] + Math.random() * .3
+    return options.map(dir => [away(dir), dir]).sort((a, b) => b[0] - a[0])[0][1]
+  }
+  let target = null
+  if (!hidden() && !inWall() && G.safe <= 0 && Math.random() < G.D.smart + G.n * .012) {
+    target = santaCell()
+    // "ambusher" monster: tries to cut Santa off
+    const s = G.santa
+    if (mo.kind === 1 && s.dir >= 0 && Math.abs(mo.x - target.x) + Math.abs(mo.y - target.y) > 4) {
+      for (let i = 3; i > 0; i--) {
+        const ax = target.x + DIRS[s.dir][0] * i, ay = target.y + DIRS[s.dir][1] * i
+        if (walkable(ax, ay, true)) { target = { x: ax, y: ay }; break }
+      }
+    }
+  }
+  if (!target) {
+    if (!mo.goal || (mo.goal.x === mo.x && mo.goal.y === mo.y)) mo.goal = m.lairs[Math.random() * m.lairs.length | 0]
+    target = mo.goal
+  }
+  const d = bfs(m, target, m.houses)
+  let best = -1, bd = 1e9
+  for (const dir of options) {
+    const v = d[(mo.y + DIRS[dir][1]) * w + mo.x + DIRS[dir][0]]
+    if (v < 0) continue
+    const score = v + Math.random() * .3 + (mo.dir >= 0 && dir === (mo.dir + 2) % 4 ? .4 : 0)
+    if (score < bd) { bd = score; best = dir }
+  }
+  return best >= 0 ? best : options[Math.random() * options.length | 0]
+}
+
+/* ---------- coloured hats and poop ---------- */
+const HATS = [
+  { from: 0, max: 1, name: 'Purple', heart: '💜', hat: '#9333ea', glow: '#c084fc' },
+  { from: 3, max: 2, name: 'Blue', heart: '💙', hat: '#2563eb', glow: '#60a5fa' },
+  { from: 6, max: 3, name: 'Green', heart: '💚', hat: '#16a34a', glow: '#4ade80' },
+]
+const hatFor = n => HATS.filter(h => n >= h.from).pop()
+// hats holding several poops reload each one in half the time, one after another
+const reloadTime = n => poopRule(n).wait / (hatFor(n).max > 1 ? 2 : 1)
+// higher level and difficulty: slower reload, quicker monster respawn
+function poopRule(n) {
+  const P = G.D.poop
+  return { wait: P.every + n * P.grow, dead: Math.max(2.5, P.dead - n * P.less) }
+}
+function updatePoop(dt) {
+  const h = hatFor(G.n)
+  if (G.poopN >= h.max || (G.poopT -= dt) > 0) return   // an earned poop is kept until you use it
+  G.poopN++; G.poopT = reloadTime(G.n); sfx.poopReady()
+  toast(`${h.heart} ${h.name} hat! Poops ready: ${G.poopN}. ${document.body.classList.contains('touch') ? 'Tap the 💩 button!' : 'Press Space!'}`, 2000)
+}
+function dropPoop() {
+  if (state !== 'play' || !G.poopN) return
+  const s = G.santa
+  let x = s.x, y = s.y   // while moving, the cell just left is the one behind
+  if (s.t === 0 && s.dir >= 0 && walkable(x - DIRS[s.dir][0], y - DIRS[s.dir][1])) { x -= DIRS[s.dir][0]; y -= DIRS[s.dir][1] }
+  if (G.m.grid[y][x] !== 0) return toast("You can't poop inside a wall!", 1200)
+  if (G.m.houses.has(key(x, y))) return toast('🏠 No pooping in the cottage!', 1400)
+  if (G.poops.some(p => p.x === x && p.y === y)) return
+  G.poops.push({ x, y })
+  if (G.poopN === hatFor(G.n).max) G.poopT = reloadTime(G.n)   // reloading restarts when leaving a full stock
+  G.poopN--
+  sfx.poopDrop(); hud()
+}
+function explode(mo, poop) {
+  const p = pos(mo), R = poopRule(G.n)
+  G.poops.splice(G.poops.indexOf(poop), 1)
+  scare(poop, mo)
+  mo.dead = R.dead; mo.t = 0; mo.dir = -1; mo.goal = null; mo.flee = null
+  for (let i = 0; i < 42; i++) {
+    const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 4.5
+    G.fx.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: .9, size: .07 + Math.random() * .13, c: [mo.color, mo.color, '#7a4a1e', '#ffb020'][i % 4] })
+  }
+  for (const k of [-1, 1]) G.fx.push({ x: p.x, y: p.y, vx: k * 2.2, vy: -4, life: .9, eye: true })
+  G.fx.push({ x: p.x, y: p.y, ring: true, life: .45 })
+  sfx.boom(); navigator.vibrate?.([80, 40, 160])
+}
+// after a blast the other monsters run away from the spot for a while
+const scareTime = n => Math.max(2.5, 5 - n * .25)
+function scare(at, victim) {
+  const d = bfs(G.m, at, G.m.houses)
+  for (const mo of G.monsters) {
+    if (mo === victim || mo.dead > 0) continue
+    mo.flee = { d, t: scareTime(G.n) }
+    // if stepping towards the blast, turn around at once
+    if (mo.t > 0 && d[(mo.y + DIRS[mo.dir][1]) * G.m.w + mo.x + DIRS[mo.dir][0]] < d[mo.y * G.m.w + mo.x]) {
+      mo.x += DIRS[mo.dir][0]; mo.y += DIRS[mo.dir][1]; mo.t = 1 - mo.t; mo.dir = (mo.dir + 2) % 4
+    }
+  }
+}
+function updatePoopHits() {
+  for (const mo of G.monsters) {
+    if (mo.dead > 0 || mo.wait > 0) continue
+    const p = pos(mo), poop = G.poops.find(q => Math.hypot(p.x - q.x, p.y - q.y) < .45)
+    if (poop) explode(mo, poop)
+  }
+}
+function updateRespawn(dt) {
+  for (const mo of G.monsters) {
+    if (!(mo.dead > 0) || (mo.dead -= dt) > 0) continue
+    mo.dead = 0; mo.x = mo.home.x; mo.y = mo.home.y; mo.wait = 1.5; mo.reborn = true
+  }
+}
+
+/* ---------- golden candy ---------- */
+const ghostTime = () => Math.max(4, 6.5 - G.n * .25)
+function updateGold(dt) {
+  if (G.ghost > 0 && (G.ghost -= dt) <= 0) endGhost()
+  if (G.gold) { if ((G.gold.life -= dt) <= 0) G.gold = null; return }
+  if (G.ghost > 0 || (G.goldT -= dt) > 0) return
+  const m = G.m, sc = santaCell(), free = []
+  for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) {
+    const k = key(x, y)
+    if (m.grid[y][x] === 0 && !m.houses.has(k) && !m.candies.has(k) && !m.stars.has(k) && !(m.exit.x === x && m.exit.y === y) && !m.gifts.some(g => g.x === x && g.y === y) && Math.abs(sc.x - x) + Math.abs(sc.y - y) > 4) free.push({ x, y })
+  }
+  G.goldT = 70 + Math.random() * 60
+  if (!free.length) return
+  G.gold = { ...free[Math.random() * free.length | 0], life: 14 }
+  sfx.goldShow(); toast('✨ A golden candy has appeared!', 1600)
+}
+// if the magic ends inside a wall, drop to the nearest free cell
+function endGhost() {
+  G.ghost = 0; sfx.goldEnd()
+  const s = G.santa, m = G.m
+  const ahead = s.t > 0 ? { x: s.x + DIRS[s.dir][0], y: s.y + DIRS[s.dir][1] } : s
+  if (m.grid[s.y][s.x] === 0 && m.grid[ahead.y][ahead.x] === 0) return
+  const p = pos(s)
+  let best = null, bd = 1e9
+  for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) {
+    const d = Math.hypot(p.x - x, p.y - y)
+    if (m.grid[y][x] === 0 && d < bd) { bd = d; best = { x, y } }
+  }
+  s.x = best.x; s.y = best.y; s.t = 0; s.dir = -1; autoDir = -1; buffered = -1
+  burst(s.x, s.y); arrive()
+}
+
+function updateMonsters(dt) {
+  if (G.freeze > 0) { G.freeze -= dt; return }
+  for (const mo of G.monsters) {
+    if (mo.dead > 0) continue
+    if (mo.wait > 0) { mo.wait -= dt; continue }
+    mo.reborn = false
+    if (mo.flee && (mo.flee.t -= dt) <= 0) { mo.flee = null; mo.goal = null }
+    let left = dt
+    for (let guard = 0; left > 1e-5 && guard < 3; guard++) {
+      if (mo.t === 0) { mo.dir = monsterChoose(mo); if (mo.dir < 0) break }
+      const p = pos(mo)
+      const inZone = G.m.danger.has(key(Math.round(p.x), Math.round(p.y)))
+      const speed = inZone ? G.D.fast : Math.min(SANTA_SPEED - .45, G.D.speed + G.n * G.D.step) * (mo.kind === 2 ? .88 : 1)
+      const step = Math.min(speed * left, 1 - mo.t)
+      mo.t += step; left -= step / speed
+      if (mo.t >= 1 - 1e-6) { mo.x += DIRS[mo.dir][0]; mo.y += DIRS[mo.dir][1]; mo.t = 0 }
+    }
+  }
+}
+
+const EAT_TIME = 2.1
+function caught(mo) {
+  state = 'eating'; clearInput(); sfx.chomp(); navigator.vibrate?.([90, 80, 90, 80, 90, 80, 200])
+  G.eat = { t: 0, mo, at: pos(G.santa), face: G.santa.face, bite: 0 }
+  G.ghost = 0
+}
+function updateEat(dt) {
+  const e = G.eat
+  e.t += dt
+  if (e.t < 1.35 && (e.bite -= dt) <= 0) { // crumbs on every bite
+    e.bite = .17
+    for (let i = 0; i < 7; i++) G.fx.push({ x: e.at.x, y: e.at.y, vx: Math.random() * 5 - 2.5, vy: -1 - Math.random() * 3, life: .9, c: ['#d62828', '#d62828', '#fff', '#ffd3ae'][i % 4] })
+  }
+  if (e.t >= EAT_TIME) { G.eat = null; state = 'play'; afterEaten() }
+}
+function afterEaten() {
+  G.lives--; G.hits++; sfx.caught()
+  if (G.lives <= 0) {
+    state = 'over'; sfx.over(); recordBest(); hud()
+    $('overText').textContent = `Level ${G.n + 1} · ${G.score} points. Tip: when they close in, hide in a cottage!`
+    return screen('over')
+  }
+  const s = G.santa
+  s.x = G.m.start.x; s.y = G.m.start.y; s.t = 0; s.dir = -1
+  G.safe = 2.5; clearInput()
+  G.monsters.forEach((mo, i) => { mo.x = mo.home.x; mo.y = mo.home.y; mo.t = 0; mo.dir = -1; mo.wait = 1.5 + i; mo.dead = 0; mo.reborn = false; mo.flee = null })
+  toast('Oops! Back to the start. Delivered presents stay delivered.', 2200)
+}
+
+function update(dt) {
+  G.time += dt
+  if (G.safe > 0) G.safe -= dt
+  updateSanta(dt)
+  if (state !== 'play') return
+  updateRespawn(dt)
+  updateMonsters(dt)
+  updatePoopHits()
+  updatePoop(dt)
+  updateGold(dt)
+  if (state !== 'play') return
+  const h = hidden()
+  if (h && !G.wasHidden) { sfx.house(); toast('🏠 You are safe!', 1200) }
+  G.wasHidden = h
+  if (!h && G.safe <= 0 && G.freeze <= 0) {
+    const a = pos(G.santa)
+    const eater = G.monsters.find(mo => { if (mo.dead > 0 || (mo.reborn && mo.wait > 0)) return false; const b = pos(mo); return Math.hypot(a.x - b.x, a.y - b.y) < .62 })
+    if (eater) caught(eater)
+  }
+  hud()
+}
+
+let hudCache = ''
+function hud() {
+  const m = G.m
+  const v = [`🗺️ ${G.n + 1}/10`, `🎁 ${m.gifts.filter(g => g.done).length}/${m.gifts.length}`, `❤️ ${G.lives}`, `⭐ ${G.score}`, `⏱ ${G.time | 0} s`]
+  const h = hatFor(G.n)
+  v.push(`${h.heart}💩 ${G.poopN}/${h.max}` + (G.poopN < h.max ? ` ⏳ ${Math.ceil(G.poopT)} s` : ''))
+  $('hPoop').classList.toggle('ready', G.poopN > 0); $('poopBtn').classList.toggle('ready', G.poopN > 0)
+  $('poopBtn').textContent = G.poopN > 1 ? '💩' + G.poopN : '💩'
+  const s = v.join('|'); if (s === hudCache) return; hudCache = s
+  ;['hLevel', 'hGifts', 'hLives', 'hScore', 'hTime', 'hPoop'].forEach((id, i) => $(id).textContent = v[i])
+}
+let toastT = 0
+function toast(text, ms) { const el = $('toast'); el.textContent = text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms) }
+
+function recordBest() { if (G.score > (store.best[selDiff] || 0)) { store.best[selDiff] = G.score; save(); return true } return false }
+
+/* ---------- winning and celebration ---------- */
+let party = null
+function win() {
+  const last = G.n === LEVELS.length - 1
+  state = 'party'; clearInput(); last ? sfx.finale() : sfx.win()
+  const par = G.m.gifts.length * 9 + 15
+  const timeBonus = Math.max(0, Math.round((par * 2 - G.time) * 5))
+  const levelBonus = 300 + G.n * 100, lifeBonus = G.lives * 100
+  const bonus = Math.round((timeBonus + levelBonus + lifeBonus) * G.D.mult)
+  G.score += bonus; hud()
+  const stars = 1 + (G.hits === 0) + (G.time <= par)
+  store.unlocked[selDiff] = Math.max(store.unlocked[selDiff] || 0, Math.min(G.n + 1, LEVELS.length - 1))
+  const record = recordBest(); save()
+  $('partyTitle').textContent = last ? '🏆 You saved Christmas!' : '🎉 Awesome!'
+  $('partyStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars)
+  $('partyText').innerHTML = `Level bonus ${Math.round(levelBonus * G.D.mult)} · Time ${Math.round(timeBonus * G.D.mult)} · Lives ${Math.round(lifeBonus * G.D.mult)}<br><b>Total: ${G.score} points</b>${record ? ' · New record!' : ''}`
+  party = { t: 0, left: last ? 0 : 9, last, confetti: [], kids: [], rockets: [], sparks: [], nextRocket: .3 }
+  $('party').classList.toggle('finale', last)
+  $('party').querySelector('.card').classList.toggle('wait', last)   // in the finale the show comes first, then the score
+  const colors = ['#ff5a5f', '#4ade80', '#60a5fa', '#ffd166', '#c084fc', '#fb923c', '#22d3ee', '#f472b6']
+  const crowd = last ? 22 : 9
+  for (let i = 0; i < crowd; i++) {
+    const side = i % 2 ? 1 : -1
+    party.kids.push({ side, target: .05 + (i / (crowd - 1)) * .9, row: last ? i % 2 : 0, delay: i * (last ? .12 : .18), color: colors[i % 8], hat: colors[(i + 3) % 8], hair: ['#3b2418', '#d99a3d', '#1d1b1b', '#a8482b'][i % 4], size: .85 + (i % 3) * .12 })
+  }
+  for (let i = 0; i < (last ? 340 : 160); i++) party.confetti.push({ x: Math.random(), y: -Math.random(), v: .15 + Math.random() * .3, c: colors[i % 8], a: Math.random() * 6 })
+  updateNext(); screen('party')
+}
+function updateNext() {
+  $('nextBtn').textContent = party.last ? 'Play again' : `Next level (${Math.ceil(party.left)}) ▶`
+}
+function next() {
+  if (state !== 'party') return
+  const carry = { score: G.score, lives: G.lives, poopN: G.poopN }
+  if (party.last) startLevel(0); else startLevel(G.n + 1, carry)
+}
+function drawParty(dt) {
+  const cv = $('partyCanvas'), c = cv.getContext('2d'), W = innerWidth, H = innerHeight
+  fit(cv, W, H, c)
+  c.clearRect(0, 0, W, H)
+  party.t += dt
+  const ground = H - 24
+  c.fillStyle = '#eef4ff'; c.beginPath(); c.ellipse(W / 2, H + 20, W, 52, 0, 0, 7); c.fill()
+  for (const p of party.confetti) {
+    p.y += p.v * dt; p.a += dt * 5
+    if (p.y > 1.05) p.y = -.05
+    c.save(); c.translate(p.x * W + Math.sin(p.a) * 8, p.y * H); c.rotate(p.a); c.fillStyle = p.c; c.fillRect(-4, -2, 8, 5); c.restore()
+  }
+  const unit = Math.min(W / 11, 54)
+  if (party.last) drawFinale(c, W, H, dt)
+  for (const k of [...party.kids].sort((a, b) => b.row - a.row)) {   // back row first
+    const prog = Math.max(0, Math.min(1, (party.t - k.delay) / 1.6))
+    if (!prog) continue
+    const from = k.side < 0 ? -unit : W + unit
+    const x = from + (k.target * W - from) * (1 - Math.pow(1 - prog, 2))
+    const jump = prog < 1 ? Math.abs(Math.sin(party.t * 14)) * 6 : Math.abs(Math.sin(party.t * 6 + k.delay * 9)) * unit * .5
+    drawKid(c, x, ground - jump - k.row * unit * .9, unit * k.size, k, prog < 1, party.t * 14 + k.delay * 7)
+  }
+  drawSanta(c, W / 2, ground - unit * 1.1 - Math.abs(Math.sin(party.t * 4)) * 10, unit * 2.2, 1, 0)
+  if (!party.last && !document.hidden) {
+    party.left -= dt; updateNext()
+    if (party.left <= 0) next()
+  }
+}
+/* ---------- level 10: grand finale ---------- */
+function drawFinale(c, W, H, dt) {
+  const t = party.t, colors = ['#ff5a5f', '#4ade80', '#60a5fa', '#ffd166', '#c084fc', '#22d3ee', '#f472b6']
+  if (t > 7) $('party').querySelector('.card').classList.remove('wait')
+  // fireworks
+  if ((party.nextRocket -= dt) <= 0) {
+    party.nextRocket = t < 12 ? .25 + Math.random() * .35 : .8 + Math.random() * .9
+    party.rockets.push({ x: W * (.1 + Math.random() * .8), y: H, ty: H * (.08 + Math.random() * .42), c: colors[Math.random() * colors.length | 0] })
+    if (t < 20) sfx.rocket()
+  }
+  for (const r of party.rockets) {
+    r.y -= H * 1.3 * dt
+    circle(c, r.x, r.y, 3, '#fff3c4'); circle(c, r.x, r.y + 12, 2, r.c)
+    if (r.y > r.ty) continue
+    r.done = true
+    const n = 70, power = Math.min(W, H) * (.22 + Math.random() * .16), two = colors[Math.random() * colors.length | 0]
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, v = power * (i % 2 ? 1 : .55) * (.85 + Math.random() * .3)
+      party.sparks.push({ x: r.x, y: r.ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.5, c: i % 2 ? r.c : two })
+    }
+    if (t < 20) sfx.firework()
+  }
+  party.rockets = party.rockets.filter(r => !r.done)
+  for (const p of party.sparks) {
+    p.life -= dt; p.vx *= 1 - 1.6 * dt; p.vy = p.vy * (1 - 1.6 * dt) + 90 * dt; p.x += p.vx * dt; p.y += p.vy * dt
+    c.globalAlpha = Math.max(0, Math.min(1, p.life)); c.strokeStyle = p.c; c.lineWidth = 2.5; line(c, p.x, p.y, p.x - p.vx * .06, p.y - p.vy * .06)
+  }
+  c.globalAlpha = 1
+  party.sparks = party.sparks.filter(p => p.life > 0)
+  // flying reindeer sleigh with stardust
+  const u = Math.max(26, Math.min(W / 16, 48)), span = W + u * 14, fx = (t * Math.max(110, W * .22)) % span - u * 4, fy = H * .22 + Math.sin(t * 1.7) * H * .05
+  for (let i = 0; i < 26; i++) { c.globalAlpha = 1 - i / 26; circle(c, fx - u * 1.2 - i * u * .28, fy + Math.sin(t * 9 + i) * u * .28, u * .07, i % 2 ? '#ffd166' : '#fff') }
+  c.globalAlpha = 1
+  c.strokeStyle = '#ffd166'; c.lineWidth = 2; line(c, fx, fy, fx + u * 7, fy + Math.sin(t * 5 + 3) * u * .2)
+  for (let i = 0; i < 4; i++) drawDeer(c, fx + u * (2.2 + i * 1.6), fy + Math.sin(t * 5 + i) * u * .2, u, t * 12 + i * 1.5, i === 3)
+  drawSanta(c, fx, fy - u * .35, u * 1.2, 1, 0)
+  c.fillStyle = '#b3141c'; round(c, fx - u * .9, fy - u * .2, u * 1.7, u * .7, u * .3); c.fill()
+  c.strokeStyle = '#ffd166'; c.lineWidth = u * .1; line(c, fx - u * .9, fy + u * .7, fx + u * .8, fy + u * .7)
+  // giant caption during the show
+  if (t < 7) {
+    const grow = Math.min(1, t / .8), size = Math.min(W / 10, 76) * (grow + Math.sin(t * 6) * .04)
+    c.save(); c.textAlign = 'center'; c.font = `900 ${size}px ui-rounded, system-ui`; c.lineWidth = size * .16; c.lineJoin = 'round'; c.strokeStyle = '#a4161a'; c.fillStyle = '#ffd166'
+    ;['🏆 CHAMPION! 🏆', 'All 10 levels complete!'].forEach((txt, i) => {
+      const y = H * .45 + i * size * 1.1
+      if (i) { c.font = `900 ${size * .55}px ui-rounded, system-ui`; c.lineWidth = size * .1 }
+      c.strokeText(txt, W / 2, y); c.fillText(txt, W / 2, y)
+    })
+    c.restore()
+  }
+}
+function drawDeer(c, x, y, u, ph, lead) {
+  c.save(); c.translate(x, y); c.lineCap = 'round'
+  c.strokeStyle = '#7a4a24'; c.lineWidth = u * .11
+  const k = Math.sin(ph) * u * .28
+  line(c, -u * .3, u * .1, -u * .3 - k, u * .6); line(c, u * .25, u * .1, u * .25 + k, u * .6)
+  c.fillStyle = '#9a6233'; c.beginPath(); c.ellipse(0, 0, u * .48, u * .24, 0, 0, 7); c.fill()
+  circle(c, u * .52, -u * .3, u * .2, '#9a6233'); line(c, u * .35, -u * .05, u * .5, -u * .25)
+  c.strokeStyle = '#f4e3c1'; c.lineWidth = u * .07
+  line(c, u * .48, -u * .46, u * .38, -u * .78); line(c, u * .42, -u * .64, u * .56, -u * .76); line(c, u * .58, -u * .46, u * .66, -u * .74)
+  circle(c, u * .55, -u * .34, u * .035, '#222'); circle(c, u * .72, -u * .27, u * (lead ? .1 : .06), lead ? '#ff2d2d' : '#3b2418')
+  c.restore()
+}
+function drawKid(c, x, y, s, k, running, ph) {
+  c.save(); c.translate(x, y); c.lineCap = 'round'
+  const swing = running ? Math.sin(ph) * .22 : 0
+  c.strokeStyle = '#29335c'; c.lineWidth = s * .16
+  line(c, -s * .12, -s * .35, -s * (.16 + swing), 0); line(c, s * .12, -s * .35, s * (.16 + swing), 0)
+  c.fillStyle = k.color; round(c, -s * .28, -s * .85, s * .56, s * .55, s * .2); c.fill()
+  c.strokeStyle = k.color; c.lineWidth = s * .13
+  const arm = running ? s * (-.5 + swing) : -s * 1.12
+  line(c, -s * .24, -s * .72, -s * .48, arm); line(c, s * .24, -s * .72, s * .48, arm)
+  circle(c, 0, -s * 1.1, s * .3, '#ffd3ae')
+  c.fillStyle = k.hair; c.beginPath(); c.arc(0, -s * 1.14, s * .31, Math.PI, 0); c.fill()
+  c.fillStyle = k.hat; c.beginPath(); c.moveTo(-s * .26, -s * 1.3); c.lineTo(s * .05, -s * 1.72); c.lineTo(s * .26, -s * 1.3); c.fill()
+  circle(c, s * .05, -s * 1.72, s * .08, '#fff')
+  circle(c, -s * .1, -s * 1.1, s * .035, '#222'); circle(c, s * .1, -s * 1.1, s * .035, '#222')
+  c.strokeStyle = '#a3333d'; c.lineWidth = s * .045; c.beginPath(); c.arc(0, -s * 1.02, s * .11, .2, Math.PI - .2); c.stroke()
+  c.restore()
+}
+
+/* ---------- drawing ---------- */
+const cv = $('game'), ctx = cv.getContext('2d')
+let T = 40, OX = 0, OY = 0, VW = 0, VH = 0
+function fit(canvas, w, h, c) {
+  const r = Math.min(devicePixelRatio || 1, 2)
+  if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r) }
+  c.setTransform(r, 0, 0, r, 0, 0)
+}
+function resize() {
+  const st = $('stage'); VW = st.clientWidth; VH = st.clientHeight
+  fit(cv, VW, VH, ctx)
+  if (!G) return
+  // only half of the outer wall shows, to make the maze bigger
+  T = Math.min(VW / (G.m.w - 1), VH / (G.m.h - 1))
+  OX = (VW - T * G.m.w) / 2; OY = (VH - T * G.m.h) / 2
+}
+function circle(c, x, y, r, fill) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill() }
+function line(c, a, b, d, e) { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke() }
+function round(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath() }
+
+function drawSanta(c, x, y, s, face, ph, hat = '#d62828') {
+  c.save(); c.translate(x, y); c.scale(face, 1)
+  const step = Math.sin(ph) * s * .06
+  c.fillStyle = '#24150f'; round(c, -s * .24, s * .26 + step, s * .2, s * .14, s * .05); c.fill(); round(c, s * .06, s * .26 - step, s * .2, s * .14, s * .05); c.fill()
+  circle(c, -s * .3, s * .02, s * .17, '#8a5a2b')                       // sack
+  c.fillStyle = '#d62828'; round(c, -s * .27, -s * .06, s * .54, s * .38, s * .16); c.fill()
+  c.fillStyle = '#1d1b1b'; c.fillRect(-s * .27, s * .15, s * .54, s * .07)
+  c.fillStyle = '#ffd166'; c.fillRect(-s * .05, s * .14, s * .1, s * .09)
+  circle(c, 0, -s * .18, s * .2, '#ffd3ae')
+  circle(c, -s * .12, -s * .06, s * .11, '#fff'); circle(c, s * .12, -s * .06, s * .11, '#fff'); circle(c, 0, -s * .01, s * .14, '#fff')
+  circle(c, -s * .07, -s * .21, s * .03, '#222'); circle(c, s * .09, -s * .21, s * .03, '#222')
+  circle(c, s * .02, -s * .14, s * .055, '#f08a7e')
+  c.fillStyle = hat; c.beginPath(); c.moveTo(-s * .23, -s * .3); c.quadraticCurveTo(0, -s * .68, -s * .36, -s * .42); c.quadraticCurveTo(-s * .05, -s * .5, s * .23, -s * .3); c.fill()
+  circle(c, -s * .36, -s * .42, s * .075, '#fff')
+  c.fillStyle = '#fff'; round(c, -s * .25, -s * .35, s * .5, s * .09, s * .045); c.fill()
+  c.restore()
+}
+function drawMonster(mo, x, y, s, now) {
+  const frozen = G.freeze > 0, bob = frozen ? 0 : Math.sin(now * 8 + mo.home.x) * s * .035
+  const p = pos(mo), inZone = G.m.danger.has(key(Math.round(p.x), Math.round(p.y)))
+  ctx.save(); ctx.translate(x, y + bob)
+  ctx.globalAlpha = mo.wait > 0 ? .45 : 1
+  const col = frozen ? '#9bd8ff' : mo.color
+  ctx.fillStyle = '#f4e3c1'
+  for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k * s * .1, -s * .28); ctx.quadraticCurveTo(k * s * .4, -s * .55, k * s * .36, -s * .2); ctx.fill() }
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, -s * .04, s * .36, Math.PI, 0)
+  ctx.lineTo(s * .36, s * .3)
+  for (let i = 0; i < 6; i++) ctx.lineTo(s * .36 - (i + 1) * s * .12, s * (i % 2 ? .32 : .42))
+  ctx.closePath(); ctx.fill()
+  const look = mo.dir >= 0 ? DIRS[mo.dir] : [0, 0]
+  for (const k of [-1, 1]) {
+    circle(ctx, k * s * .13, -s * .08, s * .11, '#fff')
+    circle(ctx, k * s * .13 + look[0] * s * .04, -s * .08 + look[1] * s * .04, s * .055, inZone && !frozen ? '#e5172f' : '#1b1b2f')
+  }
+  ctx.strokeStyle = '#1b1b2f'; ctx.lineWidth = s * .05; ctx.lineCap = 'round'
+  line(ctx, -s * .24, -s * .24, -s * .05, -s * .18); line(ctx, s * .24, -s * .24, s * .05, -s * .18)
+  ctx.fillStyle = '#1b1b2f'; round(ctx, -s * .17, s * .08, s * .34, s * .13, s * .06); ctx.fill()
+  ctx.fillStyle = '#fff'
+  for (const k of [-.1, .06]) { ctx.beginPath(); ctx.moveTo(k * s, s * .08); ctx.lineTo((k + .04) * s, s * .08); ctx.lineTo((k + .02) * s, s * .15); ctx.fill() }
+  if (mo.flee) for (const k of [-1, 1]) circle(ctx, k * s * .42, -s * .22 + (now * 2 + k * .3) % 1 * s * .2, s * .06, '#38bdf8') // drops of frightened sweat
+  ctx.restore()
+}
+function drawPoop(x, y, s, now) {
+  ctx.save(); ctx.translate(x, y)
+  for (const [dy, w] of [[.22, .27], [.08, .2], [-.05, .13]]) { ctx.fillStyle = '#7a4a1e'; ctx.beginPath(); ctx.ellipse(0, dy * s, w * s, s * .1, 0, 0, 7); ctx.fill() }
+  ctx.beginPath(); ctx.moveTo(-s * .07, -s * .1); ctx.quadraticCurveTo(0, -s * .15, s * .09, -s * .27); ctx.quadraticCurveTo(s * .11, -s * .12, s * .06, -s * .09); ctx.fill()
+  for (const k of [-1, 1]) { circle(ctx, k * s * .07, s * .07, s * .05, '#fff'); circle(ctx, k * s * .07, s * .075, s * .025, '#222') }
+  ctx.strokeStyle = '#6b8f23'; ctx.lineWidth = s * .035; ctx.lineCap = 'round'
+  for (const k of [-1, 1]) { const w = Math.sin(now * 5 + k) * s * .04; ctx.beginPath(); ctx.moveTo(k * s * .25, -s * .02); ctx.quadraticCurveTo(k * s * .25 + w, -s * .14, k * s * .27, -s * .26); ctx.stroke() }
+  ctx.restore()
+}
+function drawGold(x, y, s, now) {
+  ctx.save(); ctx.translate(x, y)
+  ctx.globalAlpha = .35 + .2 * Math.sin(now * 7); circle(ctx, 0, 0, s * .55, '#ffe566'); ctx.globalAlpha = 1
+  ctx.strokeStyle = '#fff2a8'; ctx.lineWidth = s * .04
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + now; line(ctx, Math.cos(a) * s * .45, Math.sin(a) * s * .45, Math.cos(a) * s * .64, Math.sin(a) * s * .64) }
+  ctx.rotate(-.5); ctx.fillStyle = '#e9a800'
+  for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k * s * .2, 0); ctx.lineTo(k * s * .44, -s * .17); ctx.lineTo(k * s * .38, 0); ctx.lineTo(k * s * .44, s * .17); ctx.fill() }
+  ctx.fillStyle = '#ffc800'; round(ctx, -s * .24, -s * .15, s * .48, s * .3, s * .13); ctx.fill(); ctx.strokeStyle = '#a86f00'; ctx.lineWidth = s * .035; ctx.stroke()
+  ctx.fillStyle = '#fff7c2'; round(ctx, -s * .16, -s * .1, s * .24, s * .06, s * .03); ctx.fill()
+  ctx.restore()
+}
+// the monster eats Santa: it grows, chews, Santa vanishes into its mouth and only the hat is left
+function drawEating(P, now) {
+  const e = G.eat, [x, y] = P(e.at.x, e.at.y), t = e.t
+  const grow = Math.min(1, t / .25), s = T * (1.05 + grow * .95), chew = t < 1.4 ? Math.abs(Math.sin(t * Math.PI / .17)) : 0
+  ctx.save(); ctx.translate(x + (t < 1.4 ? Math.sin(t * 40) * T * .04 : 0), y)
+  ctx.fillStyle = e.mo.color; ctx.beginPath(); ctx.arc(0, -s * .08, s * .45, Math.PI, 0); ctx.lineTo(s * .45, s * .35)
+  for (let i = 0; i < 6; i++) ctx.lineTo(s * .45 - (i + 1) * s * .15, s * (i % 2 ? .36 : .47))
+  ctx.closePath(); ctx.fill()
+  for (const k of [-1, 1]) {
+    if (t < 1.4) { circle(ctx, k * s * .16, -s * .3, s * .11, '#fff'); circle(ctx, k * s * .16, -s * .27, s * .055, '#e5172f') }
+    else { ctx.strokeStyle = '#1b1b2f'; ctx.lineWidth = s * .04; ctx.beginPath(); ctx.arc(k * s * .16, -s * .27, s * .08, Math.PI, 0); ctx.stroke() } // satisfied eyes
+  }
+  const open = t < 1.4 ? .11 + (1 - chew) * .18 : .03
+  ctx.fillStyle = '#3a0a14'; ctx.beginPath(); ctx.ellipse(0, s * .08, s * .31, s * open, 0, 0, 7); ctx.fill()
+  if (t < 1.25) { // Santa shrinks inside the mouth
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, s * .08, s * .31, s * open, 0, 0, 7); ctx.clip()
+    drawSanta(ctx, 0, s * (.12 + t * .08), T * (1 - t * .55), e.face, t * 30); ctx.restore()
+  }
+  ctx.fillStyle = '#fff'
+  for (let i = -2; i <= 2; i++) for (const k of [-1, 1]) { const tx = i * s * .11, ty = s * .08 + k * s * open * Math.sqrt(1 - (i * .11 / .31) ** 2); ctx.beginPath(); ctx.moveTo(tx - s * .045, ty); ctx.lineTo(tx + s * .045, ty); ctx.lineTo(tx, ty - k * s * .07); ctx.fill() }
+  ctx.restore()
+  if (t > .9) { // the spat-out hat
+    const a = Math.min(1, (t - .9) / .8), hx = x + a * T * 1.2, hy = y - Math.sin(a * Math.PI) * T * 1.4 + a * T * .35
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(a * 7)
+    ctx.fillStyle = '#d62828'; ctx.beginPath(); ctx.moveTo(-T * .24, T * .1); ctx.lineTo(0, -T * .3); ctx.lineTo(T * .24, T * .1); ctx.fill()
+    ctx.fillStyle = '#fff'; round(ctx, -T * .27, T * .06, T * .54, T * .11, T * .05); ctx.fill(); circle(ctx, 0, -T * .3, T * .09, '#fff'); ctx.restore()
+  }
+}
+function drawTree(x, y, s, done, now) {
+  ctx.save(); ctx.translate(x, y)
+  if (!done) { ctx.globalAlpha = .3 + .2 * Math.sin(now * 4); circle(ctx, 0, 0, s * .48, '#ffd166'); ctx.globalAlpha = 1 }
+  ctx.fillStyle = '#7a4a24'; ctx.fillRect(-s * .06, s * .22, s * .12, s * .14)
+  ctx.fillStyle = '#15803d'
+  for (const [top, base, half] of [[-.42, -.1, .2], [-.24, .08, .27], [-.06, .26, .34]]) { ctx.beginPath(); ctx.moveTo(0, top * s); ctx.lineTo(half * s, base * s); ctx.lineTo(-half * s, base * s); ctx.fill() }
+  circle(ctx, 0, -s * .42, s * .07, '#ffd166')
+  ;[[-.08, -.14, '#ff5a5f'], [.1, 0, '#60a5fa'], [-.14, .12, '#ffd166'], [.16, .19, '#ff5a5f']].forEach(([a, b, col], i) =>
+    circle(ctx, a * s, b * s, s * .045, !done || Math.sin(now * 6 + i * 2) > 0 ? col : '#fff'))
+  if (done) drawGift(s * .22, s * .24, s * .3)
+  ctx.restore()
+}
+function drawGift(x, y, s) {
+  ctx.fillStyle = '#e5383b'; ctx.fillRect(x - s / 2, y - s / 2, s, s)
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(x - s * .09, y - s / 2, s * .18, s); ctx.fillRect(x - s / 2, y - s * .09, s, s * .18)
+  circle(ctx, x - s * .15, y - s * .58, s * .14, '#ffd166'); circle(ctx, x + s * .15, y - s * .58, s * .14, '#ffd166')
+}
+function drawHouse(x, y, s, occupied) {
+  ctx.save(); ctx.translate(x, y)
+  ctx.fillStyle = '#c47a3d'; ctx.fillRect(-s * .36, -s * .08, s * .72, s * .52)
+  ctx.fillStyle = '#9d2b33'; ctx.beginPath(); ctx.moveTo(-s * .5, -s * .04); ctx.lineTo(0, -s * .48); ctx.lineTo(s * .5, -s * .04); ctx.fill()
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = s * .09; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(-s * .46, -s * .07); ctx.lineTo(0, -s * .46); ctx.lineTo(s * .46, -s * .07); ctx.stroke()
+  ctx.fillStyle = occupied ? '#ffe9a8' : '#4a2a14'; round(ctx, -s * .13, s * .12, s * .26, s * .32, s * .1); ctx.fill()
+  ctx.fillStyle = '#ffe9a8'; ctx.fillRect(-s * .3, s * .05, s * .12, s * .12); ctx.fillRect(s * .18, s * .05, s * .12, s * .12)
+  ctx.restore()
+}
+function drawSleigh(x, y, s, open, now) {
+  ctx.save(); ctx.translate(x, y)
+  if (open) { ctx.globalAlpha = .45 + .3 * Math.sin(now * 6); circle(ctx, 0, 0, s * .6, '#7cfc9a'); ctx.globalAlpha = 1 }
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = s * .06; ctx.lineCap = 'round'
+  line(ctx, -s * .32, s * .28, s * .28, s * .28); ctx.beginPath(); ctx.arc(s * .28, s * .15, s * .13, -1.4, Math.PI / 2); ctx.stroke()
+  line(ctx, -s * .18, s * .14, -s * .18, s * .28); line(ctx, s * .18, s * .14, s * .18, s * .28)
+  ctx.fillStyle = '#d62828'; ctx.beginPath(); ctx.moveTo(-s * .36, -s * .24); ctx.quadraticCurveTo(-s * .38, s * .18, -s * .1, s * .17); ctx.lineTo(s * .26, s * .17); ctx.quadraticCurveTo(s * .42, 0, s * .3, -s * .08); ctx.quadraticCurveTo(0, s * .08, -s * .36, -s * .24); ctx.fill()
+  if (!open) { ctx.fillStyle = '#fff'; ctx.font = `${s * .4}px system-ui`; ctx.textAlign = 'center'; ctx.fillText('🔒', 0, -s * .12) }
+  ctx.restore()
+}
+
+function draw(now) {
+  ctx.clearRect(0, 0, VW, VH)
+  if (!G) return
+  const m = G.m, P = (x, y) => [OX + (x + .5) * T, OY + (y + .5) * T]
+  ctx.fillStyle = '#e8f1ff'; round(ctx, OX + T * .5, OY + T * .5, T * (m.w - 1), T * (m.h - 1), T * .3); ctx.fill()
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const px = OX + x * T, py = OY + y * T
+    if (m.grid[y][x] === 0) {
+      if (m.danger.has(key(x, y))) {
+        ctx.fillStyle = `rgba(235,64,52,${.36 + .12 * Math.sin(now * 4)})`; ctx.fillRect(px, py, T + .5, T + .5)
+        if ((x + y) % 2 === 0) { ctx.fillStyle = '#b3141c'; ctx.font = `900 ${T * .42}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', px + T / 2, py + T / 2); ctx.textBaseline = 'alphabetic' }
+      } else if ((x * 7 + y * 13) % 5 === 0) circle(ctx, px + T * .3, py + T * .65, T * .05, '#c4d6f5')
+    }
+  }
+  // walls: snowy fir hedge
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    if (m.grid[y][x] !== 1) continue
+    const px = OX + x * T, py = OY + y * T
+    ctx.fillStyle = '#17603f'; round(ctx, px, py, T, T, T * .28); ctx.fill()
+    if (m.grid[y][x + 1] === 1) ctx.fillRect(px + T * .5, py, T, T)
+    if (m.grid[y + 1]?.[x] === 1) ctx.fillRect(px, py + T * .5, T, T)
+  }
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    if (m.grid[y][x] !== 1) continue
+    const px = OX + x * T, py = OY + y * T
+    circle(ctx, px + T * .5, py + T * .58, T * .24, '#1f7a4f')
+    if (m.grid[y - 1]?.[x] !== 1) { ctx.fillStyle = '#fff'; round(ctx, px + T * .06, py, T * .88, T * .2, T * .1); ctx.fill() }
+    const h = (x * 31 + y * 17) % 11
+    if (h < 3) circle(ctx, px + T * (.3 + h * .2), py + T * .55, T * .08, Math.sin(now * 3 + x + y) > -.3 ? ['#ff5a5f', '#ffd166', '#60a5fa'][h] : '#fff')
+  }
+  const sc = santaCell()
+  for (const k of m.houses) { const [x, y] = k.split(',').map(Number); drawHouse(...P(x, y), T * .98, sc.x === x && sc.y === y) }
+  for (const k of m.candies) {
+    const [x, y] = P(...k.split(',').map(Number))
+    ctx.strokeStyle = '#e5383b'; ctx.lineWidth = T * .13; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(x + T * .1, y + T * .2); ctx.lineTo(x + T * .1, y - T * .08); ctx.arc(x - T * .02, y - T * .08, T * .12, 0, Math.PI, true); ctx.stroke()
+    ctx.lineCap = 'butt'; ctx.setLineDash([T * .06, T * .11]); ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.setLineDash([])
+  }
+  for (const k of m.stars) {
+    const [x, y] = P(...k.split(',').map(Number))
+    ctx.beginPath()
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2 + now, r = T * (i % 2 ? .14 : .32); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) }
+    ctx.closePath(); ctx.fillStyle = '#ffc531'; ctx.fill(); ctx.strokeStyle = '#b97800'; ctx.lineWidth = 1.5; ctx.stroke()
+  }
+  for (const g of m.gifts) drawTree(...P(g.x, g.y), T, g.done, now)
+  drawSleigh(...P(m.exit.x, m.exit.y), T, m.gifts.every(g => g.done), now)
+  for (const q of G.poops) drawPoop(...P(q.x, q.y), T, now)
+  const s = pos(G.santa), [sx, sy] = P(s.x, s.y)
+  const hat = G.poopN > 0 ? hatFor(G.n) : null
+  if (G.gold && (G.gold.life > 3 || Math.sin(now * 14) > 0)) drawGold(...P(G.gold.x, G.gold.y), T, now)
+  for (const mo of G.monsters) { if (mo.dead > 0 || mo === G.eat?.mo) continue; const p = pos(mo); drawMonster(mo, ...P(p.x, p.y), T * 1.05, now) }
+  if (G.ghost > 0) { // golden glow + shrinking time ring
+    ctx.globalAlpha = .45; circle(ctx, sx, sy, T * .62, '#ffd700'); ctx.globalAlpha = 1
+    if (G.ghost > 2 || Math.sin(now * 18) > 0) { ctx.beginPath(); ctx.arc(sx, sy, T * .75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.ghost / ghostTime()); ctx.strokeStyle = '#ff9d00'; ctx.lineWidth = T * .14; ctx.stroke() }
+  }
+  if (G.eat) drawEating(P, now)
+  else if (!hidden()) {
+    if (G.safe > 0) { ctx.globalAlpha = .35; circle(ctx, sx, sy, T * .6, '#38bdf8'); ctx.globalAlpha = 1 }
+    if (hat) { ctx.globalAlpha = .35 + .2 * Math.sin(now * 8); circle(ctx, sx, sy - T * .3, T * .42, hat.glow); ctx.globalAlpha = 1 }
+    drawSanta(ctx, sx, sy, T * 1.1, G.santa.face, G.santa.t * Math.PI * 2, hat?.hat)
+  } else {
+    ctx.font = `900 ${T * .5}px system-ui`; ctx.textAlign = 'center'; ctx.fillStyle = '#d62828'
+    ctx.fillText('🎅', sx, sy + T * .38)
+    if (hat) circle(ctx, sx + T * .32, sy + T * .1, T * .13, hat.hat)
+  }
+  ctx.textAlign = 'center'
+  for (const f of G.fx) {
+    const [x, y] = P(f.x, f.y)
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.5))
+    if (f.text) { ctx.font = `900 ${Math.max(14, T * .55)}px system-ui`; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#b3141c'; const ty = y - (1 - f.life) * T; ctx.strokeText(f.text, x, ty); ctx.fillText(f.text, x, ty) }
+    else if (f.ring) { const a = 1 - f.life / .45; ctx.beginPath(); ctx.arc(x, y, T * (.3 + a * 1.8), 0, 7); ctx.strokeStyle = '#ff8a00'; ctx.lineWidth = T * .35 * (1 - a) + 1; ctx.stroke(); if (a < .35) circle(ctx, x, y, T * (.8 - a), '#fff3a0') }
+    else {
+      const a = .9 - f.life, px = x + f.vx * a * T, py = y + (f.vy * a + 5 * a * a) * T
+      if (f.eye) { circle(ctx, px, py, T * .13, '#fff'); circle(ctx, px, py, T * .06, '#1b1b2f') }
+      else circle(ctx, px, py, T * (f.size || .09), f.c)
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
+/* ---------- snowfall ---------- */
+const snowCv = $('snow'), snowCtx = snowCv.getContext('2d')
+const flakes = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, v: .02 + Math.random() * .05 }))
+function drawSnow(dt, now) {
+  fit(snowCv, innerWidth, innerHeight, snowCtx)
+  snowCtx.clearRect(0, 0, innerWidth, innerHeight)
+  snowCtx.globalAlpha = .65
+  for (const f of flakes) { f.y = (f.y + f.v * dt) % 1; circle(snowCtx, f.x * innerWidth + Math.sin(now + f.r * 9) * 12, f.y * innerHeight, f.r, '#fff') }
+}
+
+let last = 0
+function frame(ts) {
+  const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts
+  const now = ts / 1000
+  if (state === 'play') update(dt)
+  else if (state === 'eating') updateEat(dt)
+  if (G && state !== 'menu') {
+    if (state !== 'pause') { for (const f of G.fx) f.life -= dt; G.fx = G.fx.filter(f => f.life > 0) }
+    draw(now)
+  }
+  drawSnow(dt, now)
+  if (state === 'party') drawParty(dt)
+  requestAnimationFrame(frame)
+}
+
+/* ---------- screens and controls ---------- */
+function screen(id) { document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id)) }
+function renderMenu() {
+  state = 'menu'; G = null; hudCache = ''; document.body.classList.remove('playing'); ctx.clearRect(0, 0, VW, VH); screen('menu')
+  const unlocked = store.unlocked[selDiff] || 0
+  selLevel = Math.min(selLevel, unlocked)
+  $('diffs').replaceChildren(...Object.entries(DIFF).map(([k, d]) => {
+    const b = document.createElement('button'); b.className = 'diff' + (k === selDiff ? ' sel' : '')
+    b.innerHTML = `${'❄️'.repeat(4 - d.stars)}<br>${d.name}<small>${d.sub}</small>`
+    b.onclick = () => { selDiff = store.diff = k; save(); selLevel = store.unlocked[k] || 0; renderMenu() }
+    return b
+  }))
+  $('levels').replaceChildren(...LEVELS.map((L, i) => {
+    const b = document.createElement('button'); b.className = 'lv' + (i === selLevel ? ' sel' : '')
+    b.disabled = i > unlocked; b.textContent = i > unlocked ? '🔒' : i + 1; b.title = L.name
+    b.onclick = () => { selLevel = i; renderMenu() }
+    return b
+  }))
+  $('best').textContent = `Level ${selLevel + 1}: ${LEVELS[selLevel].name} · Best: ${store.best[selDiff] || 0} points`
+}
+function pause() { if (state === 'play') { state = 'pause'; clearInput(); screen('pause') } }
+function resume() { if (state === 'pause') { state = 'play'; screen(null) } }
+
+$('startBtn').onclick = () => { tone(880, .1); startLevel(selLevel) }
+$('resumeBtn').onclick = resume
+$('restartBtn').onclick = () => startLevel(G.n, { score: G.startScore, lives: G.startLives - 1 })
+$('retryBtn').onclick = () => startLevel(G.n)
+$('nextBtn').onclick = next
+$('pauseBtn').onclick = () => state === 'pause' ? resume() : pause()
+document.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => { selLevel = store.unlocked[selDiff] || 0; renderMenu() })
+$('soundBtn').textContent = store.mute ? '🔇' : '🔊'
+$('soundBtn').onclick = () => { store.mute = !store.mute; save(); $('soundBtn').textContent = store.mute ? '🔇' : '🔊' }
+$('backBtn').onclick = () => { if (state !== 'menu') renderMenu() }
+
+function press(d) { if (!held.includes(d)) held.push(d); autoDir = -1; buffered = d; bufferT = .35 }
+function release(d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1) }
+const KEYS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3 }
+const keyDir = e => KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' || e.key === 'p') return state === 'pause' ? resume() : pause()
+  if (e.code === 'Space' && state === 'play') { e.preventDefault(); if (!e.repeat) dropPoop(); return }
+  const d = keyDir(e)
+  if (d === undefined || state !== 'play') return
+  e.preventDefault(); if (!e.repeat) press(d)
+})
+addEventListener('keyup', e => { if (e.code === 'Space' && state === 'play') e.preventDefault(); const d = keyDir(e); if (d !== undefined) release(d) })
+$('poopBtn').addEventListener('pointerdown', e => { e.preventDefault(); dropPoop() })
+// drop focus after a click, otherwise Space would press that button again
+addEventListener('click', e => e.target.closest?.('button')?.blur())
+document.querySelectorAll('#pad button[data-d]').forEach(b => {
+  const d = +b.dataset.d
+  const up = () => { b.classList.remove('on'); release(d) }
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); if (state === 'play') press(d) })
+  ;['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, up))
+})
+let swipe = null
+cv.addEventListener('pointerdown', e => { swipe = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId) })
+cv.addEventListener('pointermove', e => {
+  if (!swipe || state !== 'play') return
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return
+  autoDir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)
+  buffered = autoDir; bufferT = .6
+  swipe = { x: e.clientX, y: e.clientY }
+})
+;['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => swipe = null))
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
+addEventListener('blur', () => { clearInput(); pause() })
+document.addEventListener('contextmenu', e => e.preventDefault())
+new ResizeObserver(resize).observe($('stage'))
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch')
+
+renderMenu()
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>
