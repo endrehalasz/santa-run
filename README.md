@@ -2,6 +2,8 @@
 
 A small Christmas maze game in a single HTML file: no build step, no dependencies. All graphics are drawn on canvas and all sounds are synthesised with the Web Audio API.
 
+**▶ Play it here: https://endrehalasz.github.io/santa-run/**
+
 ## How to play
 
 Open `index.html` in a browser. Deliver every present to a Christmas tree, then escape on the sleigh.
