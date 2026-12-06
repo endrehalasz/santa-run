@@ -30,6 +30,9 @@
   #pad .u { grid-area: 1 / 2; } #pad .l { grid-area: 2 / 1; } #pad .d { grid-area: 2 / 2; } #pad .r { grid-area: 2 / 3; }
   #pad #poopBtn { grid-area: 1 / 3; opacity: .3; filter: grayscale(1); }
   #pad #poopBtn.ready { opacity: 1; filter: none; background: var(--hat, #7e22ce); box-shadow: 0 0 14px var(--glow, #c084fc); }
+  #pad #bellBtn { grid-area: 1 / 1; opacity: .3; filter: grayscale(1); visibility: hidden; }
+  #pad #bellBtn.has { visibility: visible; }
+  #pad #bellBtn.ready { opacity: 1; filter: none; background: #b8860b; box-shadow: 0 0 14px #ffd166; }
   #hud span.ready { background: var(--hat, #7e22ce); box-shadow: 0 0 10px var(--glow, #c084fc); }
   body:not(.playing) #backBtn { visibility: hidden; }
   body.playing #hud { display: flex; }
@@ -60,6 +63,8 @@
   .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 8px 0 12px; }
   .lv { aspect-ratio: 1.25; border-radius: 12px; border: 2px solid #ffffff2a; background: #ffffff12; color: #fff; font-family: inherit; font-weight: 900; font-size: 17px; cursor: pointer; }
   .lv.sel { background: #2e9e5b; border-color: #b7f5c9; }
+  .levels.bonus { grid-template-columns: repeat(2, 1fr); margin-top: 4px; }
+  .bonus-label { font-size: 12px; font-weight: 800; color: #ffd166; margin: 8px 0 0; }
   .lv:disabled { opacity: .35; cursor: default; }
   .big { width: 100%; margin-top: 8px; padding: 15px; border: 0; border-radius: 16px; cursor: pointer; font-family: inherit; font-weight: 900; font-size: 19px; color: #fff; background: linear-gradient(#ff5a5f, #c1121f); box-shadow: 0 5px 0 #7a0b13; }
   .big:active { transform: translateY(3px); box-shadow: 0 2px 0 #7a0b13; }
@@ -95,6 +100,7 @@
       <button class="l" data-d="3" aria-label="Left">◀</button>
       <button class="d" data-d="2" aria-label="Down">▼</button>
       <button class="r" data-d="1" aria-label="Right">▶</button>
+      <button id="bellBtn" aria-label="Drop a bell">🔔</button>
       <button id="poopBtn" aria-label="Drop a poop">💩</button>
     </div>
   </div>
@@ -113,9 +119,16 @@
     <div>💩 Coloured hat: press Space (or the 💩 button) to drop a poop behind you. A monster that steps on it explodes and the others flee!</div>
     <div>💜 Levels 1–3: 1 poop · 💙 4–6: 2 poops · 💚 7–10: 3 poops</div>
     <div>🍬✨ Rare golden candy: walk through walls for a short while (not the outer edge)</div>
+    <div>🎁 Bonus levels (11–12): huge scrolling mazes, a different layout on every difficulty</div>
+    <div>🌀 Sinkhole: step in and pop out at its twin (monsters cannot use them)</div>
+    <div>🧊 Ice: you slide until a wall (monsters too) · 🍭 Lollipop: 8 s of extra speed</div>
+    <div>🔔 Bell (B key or 🔔 button): monsters run to it for 7 s</div>
+    <div>🗺️ Map: find it to switch on the mini-map and an arrow towards the next present</div>
   </div>
   <div class="row" id="diffs"></div>
   <div class="levels" id="levels"></div>
+  <div class="bonus-label">🎁 Bonus levels (unlock after level 10)</div>
+  <div class="levels bonus" id="bonus"></div>
   <p id="best"></p>
   <button class="big" id="startBtn">Let's go! 🎅</button>
 </div></div>
@@ -153,9 +166,9 @@ const SANTA_SPEED = 4.6
 
 // speed: monster base speed (cells/s), fast: speed in danger zones, smart: tendency to chase
 const DIFF = {
-  easy:  { name: 'Easy',    sub: '5 lives',       lives: 5, speed: 2.2, step: .06, fast: 5.0, smart: .55, mult: 1,   poop: { every: 11, grow: .8, dead: 10,  less: .45 }, monsters: [1,1,1,1,2,2,2,2,3,3], stars: 3 },
-  medium: { name: 'Medium',  sub: '4 lives',       lives: 4, speed: 2.7, step: .08, fast: 5.5, smart: .72, mult: 1.5, poop: { every: 15, grow: 1.1, dead: 8,  less: .4 }, monsters: [1,1,2,2,2,3,3,3,4,4], stars: 2 },
-  hard:   { name: 'Hard',    sub: '3 lives, fast', lives: 3, speed: 3.1, step: .09, fast: 6.1, smart: .86, mult: 2,   poop: { every: 19, grow: 1.4, dead: 6.5, less: .35 }, monsters: [2,2,2,3,3,3,4,4,5,5], stars: 1 },
+  easy:  { name: 'Easy',    sub: '5 lives',       lives: 5, speed: 2.2, step: .06, fast: 5.0, smart: .55, mult: 1,   poop: { every: 11, grow: .8, dead: 10,  less: .45 }, monsters: [1,1,1,1,2,2,2,2,3,3,4,5], stars: 3 },
+  medium: { name: 'Medium',  sub: '4 lives',       lives: 4, speed: 2.7, step: .08, fast: 5.5, smart: .72, mult: 1.5, poop: { every: 15, grow: 1.1, dead: 8,  less: .4 }, monsters: [1,1,2,2,2,3,3,3,4,4,5,7], stars: 2 },
+  hard:   { name: 'Hard',    sub: '3 lives, fast', lives: 3, speed: 3.1, step: .09, fast: 6.1, smart: .86, mult: 2,   poop: { every: 19, grow: 1.4, dead: 6.5, less: .35 }, monsters: [2,2,2,3,3,3,4,4,5,5,7,9], stars: 1 },
 }
 // w,h: maze size; g: present spots; z: danger zones; house: cottages; braid: share of dead ends removed
 const LEVELS = [
@@ -169,8 +182,12 @@ const LEVELS = [
   { name: 'Elf Workshop',       w: 17, h: 21, g: 9,  z: 4, house: 3, braid: .7 },
   { name: 'Aurora Valley',      w: 17, h: 23, g: 10, z: 5, house: 4, braid: .7 },
   { name: 'The Big Christmas Eve', w: 19, h: 23, g: 12, z: 6, house: 4, braid: .65 },
+  // bonus: four times the area of level 10, scrolling; holes: sinkhole pairs, ice: ice patches, boost: lollipop, bell: bell
+  { name: 'Gingerbread Town',   w: 39, h: 47, g: 22, z: 12, house: 9,  braid: .6,  big: true, holes: 2, ice: 7,  boost: 6, bell: 3, c: 36, s: 3 },
+  { name: 'Realm of Santa', w: 39, h: 47, g: 28, z: 16, house: 11, braid: .55, big: true, holes: 3, ice: 11, boost: 8, bell: 4, c: 48, s: 4 },
 ]
-const MONSTER_COLORS = ['#7c4dff', '#2bb673', '#ff7a2f', '#29a9e0', '#e0479e']
+const MONSTER_COLORS = ['#7c4dff', '#2bb673', '#ff7a2f', '#29a9e0', '#e0479e', '#d4a017', '#14b8a6', '#8b5cf6', '#ef4444']
+const HOLE_COLORS = ['#a855f7', '#22d3ee', '#fb923c']
 
 let store = {}
 try { store = JSON.parse(localStorage.getItem('santa-run-v1')) || {} } catch (e) {}
@@ -220,6 +237,11 @@ const sfx = {
   },
   gift: () => [660, 880, 1320].forEach((f, i) => tone(f, .16, 'triangle', i * .08)),
   candy: () => tone(1100, .09, 'sine', 0, .1, 1600),
+  warp: () => { tone(300, .35, 'sine', 0, .12, 1400); tone(1400, .3, 'sine', .12, .1, 300) },
+  boost: () => [660, 880, 1175, 1568].forEach((f, i) => tone(f, .12, 'square', i * .05, .06)),
+  bell: () => [1568, 1568, 2093].forEach((f, i) => tone(f, .5, 'sine', i * .18, .1)),
+  bellPick: () => tone(1760, .3, 'sine', 0, .1),
+  map: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .15, 'triangle', i * .07, .1)),
   star: () => [900, 1200, 1500, 1900].forEach((f, i) => tone(f, .2, 'sine', i * .06)),
   house: () => { tone(440, .15, 'sine'); tone(660, .2, 'sine', .1) },
   caught: () => tone(420, .6, 'sawtooth', 0, .1, 70),
@@ -258,8 +280,9 @@ function rng(seed) {
 function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]] } return a }
 const key = (x, y) => x + ',' + y
 
+const L_big = n => !!LEVELS[n].big
 function buildLevel(n, wide) {
-  const L = LEVELS[n], r = rng(1207 + n * 977)
+  const L = LEVELS[n], r = rng(1207 + n * 977 + (L_big(n) ? Object.keys(DIFF).indexOf(selDiff) * 7919 : 0))
   const w = wide ? L.h : L.w, h = wide ? L.w : L.h
   const grid = Array.from({ length: h }, () => Array(w).fill(1))
   const open = (x, y) => y >= 0 && y < h && x >= 0 && x < w && grid[y][x] === 0
@@ -306,7 +329,27 @@ function buildLevel(n, wide) {
   const fromStart = bfs({ grid, w, h }, start, null)
   const exit = free.reduce((a, c) => fromStart[c.y * w + c.x] > fromStart[a.y * w + a.x] ? c : a, free[0])
   const gifts = spread(free.filter(c => c !== exit), L.g, [start, exit, ...houses])
-  const rest = free.filter(c => c !== exit && !gifts.includes(c))
+  // sinkholes: monsters can't step on them, so they only go where they don't cut the maze apart for the monsters
+  const holes = new Map(), block = new Set(houseSet)
+  if (L.holes) {
+    const openCount = grid.flat().filter(v => v === 0).length, picked = []
+    const cand = spread(free.filter(c => c !== exit && !gifts.includes(c) && degree(c) >= 2 && dist(c, start) > 6), L.holes * 6, [start, exit, ...houses])
+    for (const c of cand) {
+      if (picked.length >= L.holes * 2) break
+      const test = new Set([...block, key(c.x, c.y)]), d = bfs({ grid, w, h }, start, test)
+      if (d.reduce((a, v) => a + (v >= 0 ? 1 : 0), 0) === openCount - test.size) { picked.push(c); block.add(key(c.x, c.y)) }
+    }
+    // pairing: each one gets the farthest unpaired hole
+    const left = picked.slice()
+    for (let id = 0; left.length > 1; id++) {
+      const a = left.shift()
+      let bi = 0; left.forEach((c, i) => { if (dist(a, c) > dist(a, left[bi])) bi = i })
+      const b = left.splice(bi, 1)[0]
+      holes.set(key(a.x, a.y), { x: a.x, y: a.y, to: { x: b.x, y: b.y }, id })
+      holes.set(key(b.x, b.y), { x: b.x, y: b.y, to: { x: a.x, y: a.y }, id })
+    }
+  }
+  const rest = free.filter(c => c !== exit && !gifts.includes(c) && !holes.has(key(c.x, c.y)))
   const zoneCenters = spread(rest.filter(c => dist(c, start) > 6), L.z, [start, ...houses])
   const danger = new Set()
   for (const c of zoneCenters) {
@@ -314,11 +357,31 @@ function buildLevel(n, wide) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
       if (d[y * w + x] >= 0 && d[y * w + x] <= 2 && dist({ x, y }, start) > 3) danger.add(key(x, y))
   }
-  const candies = spread(rest.filter(c => !zoneCenters.includes(c)), 6 + n, [start, ...gifts])
-  const stars = spread(rest.filter(c => !candies.includes(c)), 1 + (n > 4), [start, exit, ...candies])
-  const lairs = spread(rest.filter(c => dist(c, start) > Math.min(8, (w + h) / 4)), 6, [start])
+  const candies = spread(rest.filter(c => !zoneCenters.includes(c)), L.c ?? 6 + n, [start, ...gifts])
+  const stars = spread(rest.filter(c => !candies.includes(c)), L.s ?? 1 + (n > 4), [start, exit, ...candies])
+  const lairs = spread(rest.filter(c => dist(c, start) > (L.big ? 20 : Math.min(8, (w + h) / 4))), L.big ? 10 : 6, [start])
+  // bonus extras: lollipop, bell, map sign, ice patches
+  const ice = new Set(), boosts = new Set(), bells = new Set()
+  let mapItem = null
+  if (L.big) {
+    let pool = rest.filter(c => !zoneCenters.includes(c) && !candies.includes(c) && !stars.includes(c) && !lairs.includes(c))
+    const stepsTo = c => Math.abs(fromStart[c.y * w + c.x] - 35)   // the map sign is about 35 steps from the start
+    mapItem = pool.reduce((a, c) => stepsTo(c) < stepsTo(a) ? c : a, pool[0])
+    pool = pool.filter(c => c !== mapItem)
+    const bo = spread(pool, L.boost, [start, mapItem, ...gifts]); bo.forEach(c => boosts.add(key(c.x, c.y)))
+    pool = pool.filter(c => !bo.includes(c))
+    const be = spread(pool, L.bell, [start, mapItem, ...bo]); be.forEach(c => bells.add(key(c.x, c.y)))
+    const special = new Set([key(start.x, start.y), key(exit.x, exit.y), ...houseSet, ...holes.keys(), ...gifts.map(c => key(c.x, c.y))])
+    for (let i = 0, tries = 0; i < L.ice && tries < 600; tries++) {
+      const c = cells[r() * cells.length | 0], [dx, dy] = DIRS[r() * 4 | 0], len = 3 + (r() * 4 | 0), run = []
+      let x = c.x, y = c.y
+      while (run.length < len && grid[y]?.[x] === 0 && !special.has(key(x, y)) && dist({ x, y }, start) > 3) { run.push(key(x, y)); x += dx; y += dy }
+      if (run.length >= 3) { run.forEach(k => ice.add(k)); i++ }
+    }
+  }
   return { grid, w, h, start, exit, houses: houseSet, gifts: gifts.map(c => ({ ...c, done: false })), danger,
-    candies: new Set(candies.map(c => key(c.x, c.y))), stars: new Set(stars.map(c => key(c.x, c.y))), lairs }
+    candies: new Set(candies.map(c => key(c.x, c.y))), stars: new Set(stars.map(c => key(c.x, c.y))), lairs,
+    big: !!L.big, wide, holes, block, ice, boosts, bells, bellTotal: bells.size, mapItem, mini: null }
 }
 function bfs(m, from, blocked) {
   const d = new Int16Array(m.w * m.h).fill(-1), q = [from.y * m.w + from.x]
@@ -340,7 +403,7 @@ const held = []           // directions being held
 let autoDir = -1          // swipe: keep going until hitting a wall
 let buffered = -1, bufferT = 0
 
-const walkable = (x, y, monster) => G.m.grid[y]?.[x] === 0 && !(monster && G.m.houses.has(key(x, y)))
+const walkable = (x, y, monster) => G.m.grid[y]?.[x] === 0 && !(monster && G.m.block.has(key(x, y)))
 // with the golden candy Santa passes inner walls, but not the outer fence
 const santaCan = (x, y) => G.ghost > 0 ? x > 0 && y > 0 && x < G.m.w - 1 && y < G.m.h - 1 : walkable(x, y)
 const inWall = () => { const c = santaCell(); return G.m.grid[c.y][c.x] !== 0 }
@@ -355,18 +418,19 @@ function startLevel(n, carry) {
   const m = buildLevel(n, wide)
   G = { n, D, m, score: carry ? carry.score : 0, startScore: carry ? carry.score : 0, lives: carry ? Math.min(D.lives, carry.lives + 1) : D.lives,
     startLives: 0, time: 0, freeze: 0, safe: 2, fx: [], hits: 0, wasHidden: false, eat: null, ghost: 0, gold: null, goldT: 40 + Math.random() * 40, poops: [], poopN: carry?.poopN || 0, poopT: 0,
-    santa: { x: m.start.x, y: m.start.y, dir: -1, t: 0, face: 1 }, monsters: [] }
+    boost: 0, bellN: 0, bell: null, hasMap: false, flash: 0, warpHint: false,
+    santa: { x: m.start.x, y: m.start.y, dir: -1, t: 0, face: 1, slide: false }, monsters: [] }
   G.startLives = G.lives
   const h = hatFor(n)
   G.poopT = reloadTime(n) * (h.max > 1 ? 1 : .6)   // with the purple hat the first one arrives sooner
   document.body.style.setProperty('--hat', h.hat); document.body.style.setProperty('--glow', h.glow)
   for (let i = 0; i < D.monsters[n]; i++) {
     const c = m.lairs[i % m.lairs.length]
-    G.monsters.push({ x: c.x, y: c.y, home: c, dir: -1, t: 0, wait: 2.5 + i * 1.8, color: MONSTER_COLORS[i], kind: i % 3, goal: null })
+    G.monsters.push({ x: c.x, y: c.y, home: c, dir: -1, t: 0, wait: 2.5 + Math.min(i, 5) * 1.8, color: MONSTER_COLORS[i], kind: i % 3, goal: null })
   }
   clearInput(); screen(null); state = 'play'
   resize(); hud()
-  toast(`Level ${n + 1}: ${LEVELS[n].name} · ${m.gifts.length} presents` + (n && n === h.from ? ` · ${h.heart} New: ${h.name} hat, ${h.max} poops!` : ''), n && n === h.from ? 4000 : 2600)
+  toast(`Level ${n + 1}: ${LEVELS[n].name} · ${m.gifts.length} presents` + (n && n === h.from ? ` · ${h.heart} New: ${h.name} hat, ${h.max} poops!` : '') + (m.big ? ' · 🎁 Bonus! Find the 🗺️ map!' : ''), m.big || (n && n === h.from) ? 4000 : 2600)
 }
 
 function clearInput() { held.length = 0; autoDir = -1; buffered = -1; document.querySelectorAll('#pad button').forEach(b => b.classList.remove('on')) }
@@ -375,17 +439,22 @@ function updateSanta(dt) {
   const s = G.santa
   if (bufferT > 0 && (bufferT -= dt) <= 0) buffered = -1
   const want = held.length ? held[held.length - 1] : buffered >= 0 ? buffered : autoDir
-  // instant turn-around
-  if (s.t > 0 && want >= 0 && want === (s.dir + 2) % 4) {
+  // instant turn-around (not while sliding on ice)
+  if (!s.slide && s.t > 0 && want >= 0 && want === (s.dir + 2) % 4) {
     s.x += DIRS[s.dir][0]; s.y += DIRS[s.dir][1]; s.t = 1 - s.t; s.dir = want
   }
-  let move = SANTA_SPEED * dt
+  let move = SANTA_SPEED * (G.boost > 0 ? 1.45 : 1) * dt
   while (move > 1e-9) {
     if (s.t === 0) {
-      const tries = [held.length ? held[held.length - 1] : -1, buffered, held.length > 1 ? held[held.length - 2] : -1, autoDir]
-      let d = tries.find(d => d >= 0 && santaCan(s.x + DIRS[d][0], s.y + DIRS[d][1]))
-      // when swiping, remember the turn and keep going straight until then
-      if (autoDir >= 0 && !held.length && d === undefined && s.dir >= 0 && santaCan(s.x + DIRS[s.dir][0], s.y + DIRS[s.dir][1])) d = s.dir
+      let d
+      // on ice Santa slides until a wall and can't be steered
+      if (s.slide && s.dir >= 0) { if (santaCan(s.x + DIRS[s.dir][0], s.y + DIRS[s.dir][1])) d = s.dir; else s.slide = false }
+      if (d === undefined) {
+        const tries = [held.length ? held[held.length - 1] : -1, buffered, held.length > 1 ? held[held.length - 2] : -1, autoDir]
+        d = tries.find(d => d >= 0 && santaCan(s.x + DIRS[d][0], s.y + DIRS[d][1]))
+        // when swiping, remember the turn and keep going straight until then
+        if (autoDir >= 0 && !held.length && d === undefined && s.dir >= 0 && santaCan(s.x + DIRS[s.dir][0], s.y + DIRS[s.dir][1])) d = s.dir
+      }
       if (d === undefined) break
       if (d === buffered) buffered = -1
       s.dir = d; if (d === 1) s.face = 1; if (d === 3) s.face = -1
@@ -408,6 +477,15 @@ function arrive() {
   }
   if (m.candies.delete(k)) { addScore(20, s); sfx.candy() }
   if (m.stars.delete(k)) { addScore(50, s); G.freeze = 6; sfx.star(); toast('⭐ The monsters are frozen!', 1800) }
+  if (m.boosts.delete(k)) { addScore(30, s); G.boost = 8; sfx.boost(); toast('🍭 Lollipop! 8 s of extra speed!', 1800) }
+  if (m.bells.delete(k)) { G.bellN++; sfx.bellPick(); toast('🔔 A bell! Press B or the 🔔 button to drop it: monsters run to it.', 2600) }
+  if (m.mapItem && m.mapItem.x === s.x && m.mapItem.y === s.y) {
+    m.mapItem = null; G.hasMap = true; buildMini(); addScore(100, s); sfx.map()
+    toast('🗺️ A map! Mini-map top right, the arrow points to the nearest present.', 3200)
+  }
+  if (m.ice.has(k)) s.slide = true
+  const hole = m.holes.get(k)
+  if (hole) return teleport(hole)
   const gift = m.gifts.find(g => !g.done && g.x === s.x && g.y === s.y)
   if (gift) {
     gift.done = true; addScore(100, s); sfx.gift(); burst(s.x, s.y)
@@ -417,6 +495,15 @@ function arrive() {
     if (m.gifts.every(g => g.done)) return win()
     toast(`Presents still to deliver before you can leave: ${m.gifts.filter(g => !g.done).length}`, 1800)
   }
+}
+// sinkhole: Santa pops out at its twin; monsters can't step on it
+function teleport(hole) {
+  const s = G.santa, to = hole.to
+  burst(s.x, s.y); sfx.warp()
+  s.x = to.x; s.y = to.y; s.t = 0; s.dir = -1; s.slide = false
+  autoDir = -1; buffered = -1; G.flash = .4
+  burst(to.x, to.y); G.fx.push({ x: to.x, y: to.y, ring: true, life: .45 })
+  if (!G.warpHint) { G.warpHint = true; toast('🌀 Sinkhole! You popped out at its twin, monsters cannot come here.', 2600) }
 }
 function addScore(base, at) {
   const v = Math.round(base * G.D.mult); G.score += v
@@ -434,9 +521,10 @@ function monsterChoose(mo) {
     const away = dir => mo.flee.d[(mo.y + DIRS[dir][1]) * w + mo.x + DIRS[dir][0]] + Math.random() * .3
     return options.map(dir => [away(dir), dir]).sort((a, b) => b[0] - a[0])[0][1]
   }
-  let target = null
-  if (!hidden() && !inWall() && G.safe <= 0 && Math.random() < G.D.smart + G.n * .012) {
-    target = santaCell()
+  let target = null, chase = false
+  if (G.bell) target = { x: G.bell.x, y: G.bell.y }   // the bell distracts them
+  else if (!hidden() && !inWall() && G.safe <= 0 && Math.random() < G.D.smart + G.n * .012) {
+    chase = true; target = santaCell()
     // "ambusher" monster: tries to cut Santa off
     const s = G.santa
     if (mo.kind === 1 && s.dir >= 0 && Math.abs(mo.x - target.x) + Math.abs(mo.y - target.y) > 4) {
@@ -450,7 +538,12 @@ function monsterChoose(mo) {
     if (!mo.goal || (mo.goal.x === mo.x && mo.goal.y === mo.y)) mo.goal = m.lairs[Math.random() * m.lairs.length | 0]
     target = mo.goal
   }
-  const d = bfs(m, target, m.houses)
+  let d = bfs(m, target, m.block)
+  // on a huge level monsters only chase from nearby and wander when far away
+  if (chase && m.big && d[mo.y * w + mo.x] > 22 + G.D.smart * 20) {
+    if (!mo.goal || (mo.goal.x === mo.x && mo.goal.y === mo.y)) mo.goal = m.lairs[Math.random() * m.lairs.length | 0]
+    d = bfs(m, mo.goal, m.block)
+  }
   let best = -1, bd = 1e9
   for (const dir of options) {
     const v = d[(mo.y + DIRS[dir][1]) * w + mo.x + DIRS[dir][0]]
@@ -488,6 +581,7 @@ function dropPoop() {
   if (s.t === 0 && s.dir >= 0 && walkable(x - DIRS[s.dir][0], y - DIRS[s.dir][1])) { x -= DIRS[s.dir][0]; y -= DIRS[s.dir][1] }
   if (G.m.grid[y][x] !== 0) return toast("You can't poop inside a wall!", 1200)
   if (G.m.houses.has(key(x, y))) return toast('🏠 No pooping in the cottage!', 1400)
+  if (G.m.holes.has(key(x, y))) return toast('🌀 No pooping in the sinkhole!', 1400)
   if (G.poops.some(p => p.x === x && p.y === y)) return
   G.poops.push({ x, y })
   if (G.poopN === hatFor(G.n).max) G.poopT = reloadTime(G.n)   // reloading restarts when leaving a full stock
@@ -510,7 +604,7 @@ function explode(mo, poop) {
 // after a blast the other monsters run away from the spot for a while
 const scareTime = n => Math.max(2.5, 5 - n * .25)
 function scare(at, victim) {
-  const d = bfs(G.m, at, G.m.houses)
+  const d = bfs(G.m, at, G.m.block)
   for (const mo of G.monsters) {
     if (mo === victim || mo.dead > 0) continue
     mo.flee = { d, t: scareTime(G.n) }
@@ -532,6 +626,15 @@ function updateRespawn(dt) {
     if (!(mo.dead > 0) || (mo.dead -= dt) > 0) continue
     mo.dead = 0; mo.x = mo.home.x; mo.y = mo.home.y; mo.wait = 1.5; mo.reborn = true
   }
+}
+
+/* ---------- bell lure ---------- */
+function dropBell() {
+  if (state !== 'play' || !G.bellN || G.bell) return
+  const s = G.santa, k = key(s.x, s.y)
+  if (G.m.grid[s.y][s.x] !== 0) return toast('No bells in walls!', 1200)
+  if (G.m.houses.has(k) || G.m.holes.has(k)) return toast('No bell can go here!', 1200)
+  G.bell = { x: s.x, y: s.y, t: 7 }; G.bellN--; sfx.bell(); hud()
 }
 
 /* ---------- golden candy ---------- */
@@ -575,7 +678,12 @@ function updateMonsters(dt) {
     if (mo.flee && (mo.flee.t -= dt) <= 0) { mo.flee = null; mo.goal = null }
     let left = dt
     for (let guard = 0; left > 1e-5 && guard < 3; guard++) {
-      if (mo.t === 0) { mo.dir = monsterChoose(mo); if (mo.dir < 0) break }
+      if (mo.t === 0) {
+        // monsters slide on ice too
+        const sliding = mo.dir >= 0 && G.m.ice.has(key(mo.x, mo.y)) && walkable(mo.x + DIRS[mo.dir][0], mo.y + DIRS[mo.dir][1], true)
+        if (!sliding) mo.dir = monsterChoose(mo)
+        if (mo.dir < 0) break
+      }
       const p = pos(mo)
       const inZone = G.m.danger.has(key(Math.round(p.x), Math.round(p.y)))
       const speed = inZone ? G.D.fast : Math.min(SANTA_SPEED - .45, G.D.speed + G.n * G.D.step) * (mo.kind === 2 ? .88 : 1)
@@ -609,7 +717,7 @@ function afterEaten() {
     return screen('over')
   }
   const s = G.santa
-  s.x = G.m.start.x; s.y = G.m.start.y; s.t = 0; s.dir = -1
+  s.x = G.m.start.x; s.y = G.m.start.y; s.t = 0; s.dir = -1; s.slide = false
   G.safe = 2.5; clearInput()
   G.monsters.forEach((mo, i) => { mo.x = mo.home.x; mo.y = mo.home.y; mo.t = 0; mo.dir = -1; mo.wait = 1.5 + i; mo.dead = 0; mo.reborn = false; mo.flee = null })
   toast('Oops! Back to the start. Delivered presents stay delivered.', 2200)
@@ -618,6 +726,9 @@ function afterEaten() {
 function update(dt) {
   G.time += dt
   if (G.safe > 0) G.safe -= dt
+  if (G.boost > 0) G.boost -= dt
+  if (G.flash > 0) G.flash -= dt
+  if (G.bell && (G.bell.t -= dt) <= 0) G.bell = null
   updateSanta(dt)
   if (state !== 'play') return
   updateRespawn(dt)
@@ -640,11 +751,14 @@ function update(dt) {
 let hudCache = ''
 function hud() {
   const m = G.m
-  const v = [`🗺️ ${G.n + 1}/10`, `🎁 ${m.gifts.filter(g => g.done).length}/${m.gifts.length}`, `❤️ ${G.lives}`, `⭐ ${G.score}`, `⏱ ${G.time | 0} s`]
+  const v = [G.n < 10 ? `🗺️ ${G.n + 1}/10` : `🎁 ${G.n + 1}/${LEVELS.length}`, `🎁 ${m.gifts.filter(g => g.done).length}/${m.gifts.length}`, `❤️ ${G.lives}`, `⭐ ${G.score}`, `⏱ ${G.time | 0} s` + (G.boost > 0 ? ` 🍭${Math.ceil(G.boost)}` : '')]
   const h = hatFor(G.n)
   v.push(`${h.heart}💩 ${G.poopN}/${h.max}` + (G.poopN < h.max ? ` ⏳ ${Math.ceil(G.poopT)} s` : ''))
   $('hPoop').classList.toggle('ready', G.poopN > 0); $('poopBtn').classList.toggle('ready', G.poopN > 0)
   $('poopBtn').textContent = G.poopN > 1 ? '💩' + G.poopN : '💩'
+  $('bellBtn').classList.toggle('has', m.bellTotal > 0); $('bellBtn').classList.toggle('ready', G.bellN > 0 && !G.bell)
+  $('bellBtn').textContent = G.bellN > 1 ? '🔔' + G.bellN : '🔔'
+  if (m.bellTotal > 0) v[5] += ` 🔔${G.bellN}`
   const s = v.join('|'); if (s === hudCache) return; hudCache = s
   ;['hLevel', 'hGifts', 'hLives', 'hScore', 'hTime', 'hPoop'].forEach((id, i) => $(id).textContent = v[i])
 }
@@ -656,9 +770,9 @@ function recordBest() { if (G.score > (store.best[selDiff] || 0)) { store.best[s
 /* ---------- winning and celebration ---------- */
 let party = null
 function win() {
-  const last = G.n === LEVELS.length - 1
+  const last = G.n === 9 || G.n === LEVELS.length - 1, fin = G.n === LEVELS.length - 1
   state = 'party'; clearInput(); last ? sfx.finale() : sfx.win()
-  const par = G.m.gifts.length * 9 + 15
+  const par = G.m.gifts.length * (G.m.big ? 20 : 9) + 15
   const timeBonus = Math.max(0, Math.round((par * 2 - G.time) * 5))
   const levelBonus = 300 + G.n * 100, lifeBonus = G.lives * 100
   const bonus = Math.round((timeBonus + levelBonus + lifeBonus) * G.D.mult)
@@ -666,10 +780,10 @@ function win() {
   const stars = 1 + (G.hits === 0) + (G.time <= par)
   store.unlocked[selDiff] = Math.max(store.unlocked[selDiff] || 0, Math.min(G.n + 1, LEVELS.length - 1))
   const record = recordBest(); save()
-  $('partyTitle').textContent = last ? '🏆 You saved Christmas!' : '🎉 Awesome!'
+  $('partyTitle').textContent = fin ? '🏆 All bonus levels complete!' : last ? '🏆 You saved Christmas!' : '🎉 Awesome!'
   $('partyStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars)
-  $('partyText').innerHTML = `Level bonus ${Math.round(levelBonus * G.D.mult)} · Time ${Math.round(timeBonus * G.D.mult)} · Lives ${Math.round(lifeBonus * G.D.mult)}<br><b>Total: ${G.score} points</b>${record ? ' · New record!' : ''}`
-  party = { t: 0, left: last ? 0 : 9, last, confetti: [], kids: [], rockets: [], sparks: [], nextRocket: .3 }
+  $('partyText').innerHTML = `Level bonus ${Math.round(levelBonus * G.D.mult)} · Time ${Math.round(timeBonus * G.D.mult)} · Lives ${Math.round(lifeBonus * G.D.mult)}<br><b>Total: ${G.score} points</b>${record ? ' · New record!' : ''}${G.n === 9 ? '<br>🎁 2 bonus levels unlocked!' : ''}`
+  party = { t: 0, left: last ? 0 : 9, last, fin, confetti: [], kids: [], rockets: [], sparks: [], nextRocket: .3 }
   $('party').classList.toggle('finale', last)
   $('party').querySelector('.card').classList.toggle('wait', last)   // in the finale the show comes first, then the score
   const colors = ['#ff5a5f', '#4ade80', '#60a5fa', '#ffd166', '#c084fc', '#fb923c', '#22d3ee', '#f472b6']
@@ -682,12 +796,12 @@ function win() {
   updateNext(); screen('party')
 }
 function updateNext() {
-  $('nextBtn').textContent = party.last ? 'Play again' : `Next level (${Math.ceil(party.left)}) ▶`
+  $('nextBtn').textContent = party.last ? (party.fin ? 'Play again' : 'Bonus levels ▶') : `Next level (${Math.ceil(party.left)}) ▶`
 }
 function next() {
   if (state !== 'party') return
   const carry = { score: G.score, lives: G.lives, poopN: G.poopN }
-  if (party.last) startLevel(0); else startLevel(G.n + 1, carry)
+  if (party.fin) startLevel(0); else startLevel(G.n + 1, carry)
 }
 function drawParty(dt) {
   const cv = $('partyCanvas'), c = cv.getContext('2d'), W = innerWidth, H = innerHeight
@@ -759,7 +873,7 @@ function drawFinale(c, W, H, dt) {
   if (t < 7) {
     const grow = Math.min(1, t / .8), size = Math.min(W / 10, 76) * (grow + Math.sin(t * 6) * .04)
     c.save(); c.textAlign = 'center'; c.font = `900 ${size}px ui-rounded, system-ui`; c.lineWidth = size * .16; c.lineJoin = 'round'; c.strokeStyle = '#a4161a'; c.fillStyle = '#ffd166'
-    ;['🏆 CHAMPION! 🏆', 'All 10 levels complete!'].forEach((txt, i) => {
+    ;['🏆 CHAMPION! 🏆', party.fin ? 'All bonus levels complete!' : 'All 10 levels complete!'].forEach((txt, i) => {
       const y = H * .45 + i * size * 1.1
       if (i) { c.font = `900 ${size * .55}px ui-rounded, system-ui`; c.lineWidth = size * .1 }
       c.strokeText(txt, W / 2, y); c.fillText(txt, W / 2, y)
@@ -809,9 +923,20 @@ function resize() {
   const st = $('stage'); VW = st.clientWidth; VH = st.clientHeight
   fit(cv, VW, VH, ctx)
   if (!G) return
+  // on a huge level the tile size equals level 10's, and the view scrolls after Santa
+  if (G.m.big) {
+    const b = LEVELS[9], bw = G.m.wide ? b.h : b.w, bh = G.m.wide ? b.w : b.h
+    T = Math.min(VW / (bw - 1), VH / (bh - 1)); camera(); return
+  }
   // only half of the outer wall shows, to make the maze bigger
   T = Math.min(VW / (G.m.w - 1), VH / (G.m.h - 1))
   OX = (VW - T * G.m.w) / 2; OY = (VH - T * G.m.h) / 2
+}
+// the camera follows Santa and stops at the edge (the outer wall shows half here too)
+function camera() {
+  const m = G.m, p = pos(G.santa)
+  OX = Math.round(Math.min(-T * .5, Math.max(VW - T * (m.w - .5), VW / 2 - (p.x + .5) * T)))
+  OY = Math.round(Math.min(-T * .5, Math.max(VH - T * (m.h - .5), VH / 2 - (p.y + .5) * T)))
 }
 function circle(c, x, y, r, fill) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill() }
 function line(c, a, b, d, e) { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke() }
@@ -945,14 +1070,105 @@ function drawSleigh(x, y, s, open, now) {
   ctx.restore()
 }
 
+function drawHole(x, y, s, now, col) {
+  ctx.save(); ctx.translate(x, y)
+  ctx.globalAlpha = .3 + .2 * Math.sin(now * 5); circle(ctx, 0, 0, s * .56, col); ctx.globalAlpha = 1
+  circle(ctx, 0, 0, s * .45, col); circle(ctx, 0, 0, s * .36, '#0b0b24')
+  ctx.strokeStyle = col; ctx.lineWidth = s * .05; ctx.lineCap = 'round'
+  for (let k = 0; k < 3; k++) {
+    ctx.beginPath()
+    for (let a = 0; a < 4.2; a += .3) { const rr = s * (.03 + a * .07), an = a + now * 3 + k * 2.09; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr) }
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+function drawBoost(x, y, s, now) {
+  ctx.save(); ctx.translate(x, y)
+  ctx.globalAlpha = .3 + .2 * Math.sin(now * 6); circle(ctx, 0, -s * .05, s * .5, '#22d3ee'); ctx.globalAlpha = 1
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = s * .07; ctx.lineCap = 'round'; line(ctx, 0, s * .08, 0, s * .42)
+  circle(ctx, 0, -s * .1, s * .29, '#ff4d8d')
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = s * .06; ctx.beginPath()
+  for (let a = 0; a < 12; a += .4) ctx.lineTo(Math.cos(a + now * 2) * s * (.02 + a * .02), -s * .1 + Math.sin(a + now * 2) * s * (.02 + a * .02))
+  ctx.stroke(); ctx.restore()
+}
+function drawBell(x, y, s, now, swing) {
+  ctx.save(); ctx.translate(x, y - s * .05); ctx.rotate(Math.sin(now * 10) * swing)
+  ctx.fillStyle = '#ffc800'; ctx.beginPath(); ctx.moveTo(-s * .26, s * .16); ctx.quadraticCurveTo(-s * .24, -s * .3, 0, -s * .3); ctx.quadraticCurveTo(s * .24, -s * .3, s * .26, s * .16); ctx.closePath(); ctx.fill()
+  ctx.strokeStyle = '#a86f00'; ctx.lineWidth = s * .035; ctx.stroke()
+  ctx.fillStyle = '#e9a800'; round(ctx, -s * .32, s * .13, s * .64, s * .09, s * .045); ctx.fill()
+  circle(ctx, 0, s * .27, s * .07, '#a86f00'); circle(ctx, 0, -s * .33, s * .05, '#a86f00')
+  ctx.restore()
+}
+function drawMapItem(x, y, s, now) {
+  ctx.save(); ctx.translate(x, y)
+  ctx.globalAlpha = .35 + .2 * Math.sin(now * 5); circle(ctx, 0, 0, s * .6, '#7cfc9a'); ctx.globalAlpha = 1
+  ctx.fillStyle = '#f3deb0'; round(ctx, -s * .34, -s * .26, s * .68, s * .52, s * .06); ctx.fill()
+  ctx.strokeStyle = '#a8782f'; ctx.lineWidth = s * .035; ctx.stroke()
+  line(ctx, -s * .11, -s * .26, -s * .11, s * .26); line(ctx, s * .12, -s * .26, s * .12, s * .26)
+  ctx.strokeStyle = '#b3141c'; ctx.lineWidth = s * .04; ctx.setLineDash([s * .05, s * .05]); ctx.beginPath(); ctx.moveTo(-s * .26, s * .14); ctx.quadraticCurveTo(-s * .05, -s * .2, s * .2, s * .05); ctx.stroke(); ctx.setLineDash([])
+  line(ctx, s * .14, -s * .02, s * .26, s * .12); line(ctx, s * .26, -s * .02, s * .14, s * .12)
+  ctx.restore()
+}
+// mini-map: the walls are drawn once, afterwards only the dots move
+function buildMini() {
+  const m = G.m, k = 6, c = document.createElement('canvas'), g = c.getContext('2d')
+  c.width = m.w * k; c.height = m.h * k
+  g.fillStyle = '#17603f'; g.fillRect(0, 0, c.width, c.height)
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    if (m.grid[y][x] !== 0) continue
+    const q = key(x, y)
+    g.fillStyle = m.houses.has(q) ? '#c47a3d' : m.danger.has(q) ? '#f1a0a0' : m.ice.has(q) ? '#7dd3fc' : '#e8f1ff'
+    g.fillRect(x * k, y * k, k, k)
+  }
+  m.mini = c
+}
+function drawMini(now, sx, sy) {
+  const m = G.m, sc = Math.min(VW * .32 / m.w, VH * .5 / m.h, 5), mw = m.w * sc, mh = m.h * sc
+  // when Santa gets close to the mini-map it jumps to a free corner (top right, top left, bottom right, bottom left)
+  const pad = T * 1.6, corners = [[VW - mw - 8, 8], [8, 8], [VW - mw - 8, VH - mh - 8], [8, VH - mh - 8]]
+  const [x0, y0] = corners.find(([cx, cy]) => !(sx > cx - pad && sx < cx + mw + pad && sy > cy - pad && sy < cy + mh + pad)) || corners[0]
+  ctx.save(); ctx.globalAlpha = .9; ctx.fillStyle = '#0b1330'; round(ctx, x0 - 4, y0 - 4, mw + 8, mh + 8, 8); ctx.fill()
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(m.mini, x0, y0, mw, mh); ctx.globalAlpha = 1
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.strokeRect(x0 + -OX / T * sc, y0 + -OY / T * sc, VW / T * sc, VH / T * sc)
+  const dot = (x, y, r, col) => circle(ctx, x0 + (x + .5) * sc, y0 + (y + .5) * sc, Math.max(r, sc * .6), col)
+  for (const h of m.holes.values()) dot(h.x, h.y, 2, HOLE_COLORS[h.id % 3])
+  for (const g of m.gifts) if (!g.done) dot(g.x, g.y, 2, '#ffd166')
+  dot(m.exit.x, m.exit.y, 2.4, m.gifts.every(g => g.done) ? '#4ade80' : '#94a3b8')
+  const p = pos(G.santa); if (Math.sin(now * 8) > -.4) dot(p.x, p.y, 3, '#ff2d2d')
+  ctx.restore()
+}
+// arrow around Santa: towards the nearest missing present (or the sleigh if none)
+function drawArrow(sx, sy, now) {
+  const m = G.m, p = pos(G.santa)
+  let best = m.exit, bd = 1e9
+  const todo = m.gifts.filter(g => !g.done)
+  for (const g of todo) { const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < bd) { bd = d; best = g } }
+  const dx = best.x - p.x, dy = best.y - p.y
+  if (Math.hypot(dx, dy) < 3) return
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.atan2(dy, dx)); ctx.translate(T * (1.25 + .08 * Math.sin(now * 6)), 0)
+  ctx.globalAlpha = .9; ctx.fillStyle = todo.length ? '#ffd166' : '#4ade80'; ctx.strokeStyle = '#7a0b13'; ctx.lineWidth = 2
+  ctx.beginPath(); ctx.moveTo(T * .22, 0); ctx.lineTo(-T * .14, -T * .17); ctx.lineTo(-T * .06, 0); ctx.lineTo(-T * .14, T * .17); ctx.closePath(); ctx.fill(); ctx.stroke()
+  ctx.restore()
+}
+
 function draw(now) {
   ctx.clearRect(0, 0, VW, VH)
   if (!G) return
-  const m = G.m, P = (x, y) => [OX + (x + .5) * T, OY + (y + .5) * T]
+  const m = G.m
+  if (m.big) camera()
+  const P = (x, y) => [OX + (x + .5) * T, OY + (y + .5) * T]
+  // only draw visible tiles (matters on huge levels)
+  const x0 = Math.max(0, Math.floor(-OX / T) - 1), x1 = Math.min(m.w, Math.ceil((VW - OX) / T) + 1)
+  const y0 = Math.max(0, Math.floor(-OY / T) - 1), y1 = Math.min(m.h, Math.ceil((VH - OY) / T) + 1)
   ctx.fillStyle = '#e8f1ff'; round(ctx, OX + T * .5, OY + T * .5, T * (m.w - 1), T * (m.h - 1), T * .3); ctx.fill()
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const px = OX + x * T, py = OY + y * T
     if (m.grid[y][x] === 0) {
+      if (m.ice.has(key(x, y))) {
+        ctx.fillStyle = 'rgba(125,211,252,.65)'; ctx.fillRect(px, py, T + .5, T + .5)
+        ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = T * .05; ctx.lineCap = 'round'
+        line(ctx, px + T * .2, py + T * .8, px + T * .5, py + T * .2); line(ctx, px + T * .5, py + T * .85, px + T * .8, py + T * .35)
+      }
       if (m.danger.has(key(x, y))) {
         ctx.fillStyle = `rgba(235,64,52,${.36 + .12 * Math.sin(now * 4)})`; ctx.fillRect(px, py, T + .5, T + .5)
         if ((x + y) % 2 === 0) { ctx.fillStyle = '#b3141c'; ctx.font = `900 ${T * .42}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', px + T / 2, py + T / 2); ctx.textBaseline = 'alphabetic' }
@@ -960,14 +1176,14 @@ function draw(now) {
     }
   }
   // walls: snowy fir hedge
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     if (m.grid[y][x] !== 1) continue
     const px = OX + x * T, py = OY + y * T
     ctx.fillStyle = '#17603f'; round(ctx, px, py, T, T, T * .28); ctx.fill()
     if (m.grid[y][x + 1] === 1) ctx.fillRect(px + T * .5, py, T, T)
     if (m.grid[y + 1]?.[x] === 1) ctx.fillRect(px, py + T * .5, T, T)
   }
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     if (m.grid[y][x] !== 1) continue
     const px = OX + x * T, py = OY + y * T
     circle(ctx, px + T * .5, py + T * .58, T * .24, '#1f7a4f')
@@ -977,6 +1193,15 @@ function draw(now) {
   }
   const sc = santaCell()
   for (const k of m.houses) { const [x, y] = k.split(',').map(Number); drawHouse(...P(x, y), T * .98, sc.x === x && sc.y === y) }
+  for (const h of m.holes.values()) drawHole(...P(h.x, h.y), T, now, HOLE_COLORS[h.id % 3])
+  for (const k of m.boosts) drawBoost(...P(...k.split(',').map(Number)), T, now)
+  for (const k of m.bells) drawBell(...P(...k.split(',').map(Number)), T, now, .12)
+  if (m.mapItem) drawMapItem(...P(m.mapItem.x, m.mapItem.y), T, now)
+  if (G.bell) { // dropped bell: expanding sound waves
+    const [bx, by] = P(G.bell.x, G.bell.y)
+    for (let i = 0; i < 3; i++) { const a = (now * 1.4 + i / 3) % 1; ctx.globalAlpha = (1 - a) * .7; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = T * .07; ctx.beginPath(); ctx.arc(bx, by, T * (.3 + a * 1.6), 0, 7); ctx.stroke() }
+    ctx.globalAlpha = 1; drawBell(bx, by, T * 1.1, now, .45)
+  }
   for (const k of m.candies) {
     const [x, y] = P(...k.split(',').map(Number))
     ctx.strokeStyle = '#e5383b'; ctx.lineWidth = T * .13; ctx.lineCap = 'round'
@@ -1000,6 +1225,7 @@ function draw(now) {
     ctx.globalAlpha = .45; circle(ctx, sx, sy, T * .62, '#ffd700'); ctx.globalAlpha = 1
     if (G.ghost > 2 || Math.sin(now * 18) > 0) { ctx.beginPath(); ctx.arc(sx, sy, T * .75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.ghost / ghostTime()); ctx.strokeStyle = '#ff9d00'; ctx.lineWidth = T * .14; ctx.stroke() }
   }
+  if (G.boost > 0) { ctx.beginPath(); ctx.arc(sx, sy, T * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.boost / 8); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = T * .1; ctx.stroke() }
   if (G.eat) drawEating(P, now)
   else if (!hidden()) {
     if (G.safe > 0) { ctx.globalAlpha = .35; circle(ctx, sx, sy, T * .6, '#38bdf8'); ctx.globalAlpha = 1 }
@@ -1023,6 +1249,9 @@ function draw(now) {
     }
   }
   ctx.globalAlpha = 1
+  if (G.hasMap && !G.eat) drawArrow(sx, sy, now)
+  if (G.flash > 0) { ctx.globalAlpha = Math.min(.7, G.flash * 1.8); ctx.fillStyle = '#e9d5ff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1 }
+  if (G.hasMap && m.mini) drawMini(now, sx, sy)
 }
 
 /* ---------- snowfall ---------- */
@@ -1062,12 +1291,14 @@ function renderMenu() {
     b.onclick = () => { selDiff = store.diff = k; save(); selLevel = store.unlocked[k] || 0; renderMenu() }
     return b
   }))
-  $('levels').replaceChildren(...LEVELS.map((L, i) => {
+  const lvBtn = (L, i) => {
     const b = document.createElement('button'); b.className = 'lv' + (i === selLevel ? ' sel' : '')
-    b.disabled = i > unlocked; b.textContent = i > unlocked ? '🔒' : i + 1; b.title = L.name
+    b.disabled = i > unlocked; b.textContent = i > unlocked ? '🔒' : (L.big ? '🎁 ' : '') + (i + 1); b.title = L.name
     b.onclick = () => { selLevel = i; renderMenu() }
     return b
-  }))
+  }
+  $('levels').replaceChildren(...LEVELS.map((L, i) => [L, i]).filter(([L]) => !L.big).map(([L, i]) => lvBtn(L, i)))
+  $('bonus').replaceChildren(...LEVELS.map((L, i) => [L, i]).filter(([L]) => L.big).map(([L, i]) => lvBtn(L, i)))
   $('best').textContent = `Level ${selLevel + 1}: ${LEVELS[selLevel].name} · Best: ${store.best[selDiff] || 0} points`
 }
 function pause() { if (state === 'play') { state = 'pause'; clearInput(); screen('pause') } }
@@ -1091,12 +1322,14 @@ const keyDir = e => KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]
 addEventListener('keydown', e => {
   if (e.key === 'Escape' || e.key === 'p') return state === 'pause' ? resume() : pause()
   if (e.code === 'Space' && state === 'play') { e.preventDefault(); if (!e.repeat) dropPoop(); return }
+  if ((e.key === 'b' || e.key === 'B') && state === 'play') { if (!e.repeat) dropBell(); return }
   const d = keyDir(e)
   if (d === undefined || state !== 'play') return
   e.preventDefault(); if (!e.repeat) press(d)
 })
 addEventListener('keyup', e => { if (e.code === 'Space' && state === 'play') e.preventDefault(); const d = keyDir(e); if (d !== undefined) release(d) })
 $('poopBtn').addEventListener('pointerdown', e => { e.preventDefault(); dropPoop() })
+$('bellBtn').addEventListener('pointerdown', e => { e.preventDefault(); dropBell() })
 // drop focus after a click, otherwise Space would press that button again
 addEventListener('click', e => e.target.closest?.('button')?.blur())
 document.querySelectorAll('#pad button[data-d]').forEach(b => {

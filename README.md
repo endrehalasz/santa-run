@@ -12,11 +12,12 @@ Open `index.html` in a browser. Deliver every present to a Christmas tree, then 
 |---|---|---|
 | Move | Arrow keys / WASD | Swipe or on-screen pad |
 | Drop a poop | Space | 💩 button |
+| Drop a bell (bonus levels) | B | 🔔 button |
 | Pause | Esc / P | ⏸ button |
 
 ## Features
 
-- 10 levels, 3 difficulty settings
+- 10 levels + 2 huge scrolling bonus levels per difficulty (sinkhole pairs, ice, lollipop speed boost, bell lure, hidden map with mini-map), 3 difficulty settings
 - Danger zones where monsters outrun you, and cottages where you can hide
 - Coloured hats: drop poop traps (1, 2 or 3 depending on the level); monsters explode and the rest flee
 - A rare golden candy that lets you walk through walls
